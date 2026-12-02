@@ -19,6 +19,7 @@ import shopLuxuryCss from "../shop-luxury.css?url";
 import { reportRuntimeError } from "../lib/runtime-error-reporting";
 import { CartProvider } from "../lib/store";
 import { SiteLayout } from "../components/site";
+import { ScrollEffects } from "../components/ScrollEffects";
 import { Toaster } from "../components/ui/sonner";
 import { AuthProvider } from "../context/AuthContext";
 
@@ -151,6 +152,7 @@ function RootComponent() {
       <AuthProvider>
         <CartProvider>
           <Toaster position="top-center" richColors closeButton />
+          <ScrollEffects />
           <SiteLayout><div key={pathname} className="route-transition"><Outlet /></div></SiteLayout>
           <a
             href={WHATSAPP_URL}

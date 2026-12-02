@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CAKES } from "../data/cakes";
 import { useCart } from "../lib/store";
+import { TypewriterHero } from "../components/TypewriterHero";
 
 export const Route = createFileRoute("/")({ component: Home });
 
@@ -55,7 +56,7 @@ function Home() {
         <div className="relative mx-auto flex min-h-[620px] max-w-[1200px] items-center px-5 py-16 sm:min-h-[680px] sm:px-8 lg:px-6 lg:py-20">
           <div className="max-w-2xl text-white">
             <p className="text-xs font-bold tracking-[0.38em] text-[#D8B875]">SWEET SERENITY • YALA, SIAYA COUNTY, KENYA</p>
-            <h1 className="mt-6 font-serif text-[42px] leading-[1.08] sm:text-6xl md:text-7xl">Every Celebration Deserves a Beautiful Cake.</h1>
+            <TypewriterHero />
             <p className="mt-6 max-w-xl text-lg leading-8 text-white/75">Handcrafted with artistry, made fresh, and finished to make every moment unforgettable.</p>
             <div className="mt-9 flex flex-wrap gap-4"><Link to="/shop" className="rounded-full bg-[#C9A86A] px-7 py-4 text-xs font-bold tracking-[0.16em] text-[#2B2118]">Shop the Collection</Link><Link to="/custom" className="rounded-full border border-white/50 px-7 py-4 text-xs font-bold tracking-[0.16em] text-white">Create Bespoke Cake</Link></div>
           </div>

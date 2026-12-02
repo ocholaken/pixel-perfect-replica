@@ -217,7 +217,7 @@ function AccountPage() {
               <div className="mt-5 space-y-3">
                 <QuickAction icon={<CakeSlice size={18} />} label="Re-order Last Cake" to="/shop" />
                 <QuickAction icon={<Truck size={18} />} label="Track Order" to="/shop" />
-                <a href="https://wa.me/254713808906?text=Hello%20Sweet%20Serenity!%20I%20have%20a%20question%20about%20your%20cakes." target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-[14px] border border-[#EFE4CD] px-4 py-3.5 text-sm font-semibold text-[#594A39] transition hover:border-[#C9A86A] hover:bg-[#FFF8F0]"><Package size={18} className="text-[#C9A86A]" />Contact Sweet Serenity<span className="ml-auto text-[#C9A86A]">↗</span></a>
+                <a href="https://wa.me/254713380906?text=Hello%20Sweet%20Serenity!%20I%20have%20a%20question%20about%20your%20cakes." target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-[14px] border border-[#EFE4CD] px-4 py-3.5 text-sm font-semibold text-[#594A39] transition hover:border-[#C9A86A] hover:bg-[#FFF8F0]"><Package size={18} className="text-[#C9A86A]" />Contact Sweet Serenity<span className="ml-auto text-[#C9A86A]">↗</span></a>
               </div>
             </section>
             <section className="overflow-hidden rounded-[24px] bg-[#2B2118] p-6 text-white shadow-[0_14px_45px_rgba(43,33,24,0.18)]">
@@ -255,7 +255,7 @@ function WelcomeExperience({ firstName, firstVisit }: { firstName: string; first
         <p className="max-w-xl font-serif text-xl leading-relaxed text-[#D8B875] md:text-2xl" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>Your first order is special. Let our atelier create something unforgettable for you.</p>
         <div className="flex flex-col gap-3 sm:flex-row">
           <Link to="/shop" className="rounded-full bg-[#C9A86A] px-6 py-3 text-center text-xs font-bold tracking-[0.12em] text-[#2B2118]">Start Your Order →</Link>
-          <a href="https://wa.me/254713808906?text=Hello%20Sweet%20Serenity!%20I%20have%20a%20question%20about%20your%20cakes." target="_blank" rel="noreferrer" className="rounded-full border border-[#D8B875] px-6 py-3 text-center text-xs font-bold tracking-[0.12em] text-[#D8B875]">Chat on WhatsApp</a>
+          <a href="https://wa.me/254713380906?text=Hello%20Sweet%20Serenity!%20I%20have%20a%20question%20about%20your%20cakes." target="_blank" rel="noreferrer" className="rounded-full border border-[#D8B875] px-6 py-3 text-center text-xs font-bold tracking-[0.12em] text-[#D8B875]">Chat on WhatsApp</a>
         </div>
       </section>
     </div>

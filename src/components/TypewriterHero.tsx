@@ -8,8 +8,13 @@ const HEADLINE = `${FIRST_PHRASE}${SECOND_PHRASE}${LAST_WORD}`;
 
 function useTypewriter(text: string) {
   const prefersReducedMotion = useReducedMotion();
+  const [isMounted, setIsMounted] = useState(false);
   const [visibleCharacters, setVisibleCharacters] = useState(0);
   const [isTyping, setIsTyping] = useState(true);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   useEffect(() => {
     if (prefersReducedMotion) {
@@ -39,7 +44,7 @@ function useTypewriter(text: string) {
 
   return {
     typedText: text.slice(0, visibleCharacters),
-    prefersReducedMotion: prefersReducedMotion === true,
+    prefersReducedMotion: isMounted && prefersReducedMotion === true,
   };
 }
 

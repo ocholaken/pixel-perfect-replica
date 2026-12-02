@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "../lib/supabaseClient";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const WHATSAPP_URL = "https://wa.me/254713808906?text=Hello%20Sweet%20Serenity!%20I%20have%20a%20question%20about%20your%20cakes.";
+const WHATSAPP_URL = "https://wa.me/254713380906?text=Hello%20Sweet%20Serenity!%20I%20have%20a%20question%20about%20your%20cakes.";
 
 type FieldErrors = { name?: string; email?: string; message?: string };
 
@@ -58,7 +58,7 @@ export function FooterContact() {
 
   const contactCards = [
     { icon: MapPin, title: "Our Location", content: "Siaya County, Yala, Kenya" },
-    { icon: Phone, title: "Call Us", content: "0713 808 906", href: "tel:+254713808906" },
+    { icon: Phone, title: "Call Us", content: "0713 380 906", href: "tel:+254713380906" },
     { icon: Mail, title: "Social Handles", content: "@sweetserenity" },
     { icon: Clock3, title: "Atelier Hours", content: "Mon - Sat: 8:00 AM - 8:00 PM | Sun: 10:00 AM - 6:00 PM" },
   ];

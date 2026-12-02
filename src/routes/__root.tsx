@@ -23,7 +23,7 @@ import { ScrollEffects } from "../components/ScrollEffects";
 import { Toaster } from "../components/ui/sonner";
 import { AuthProvider } from "../context/AuthContext";
 
-const WHATSAPP_URL = "https://wa.me/254713808906?text=Hello%20Sweet%20Serenity!%20I%20have%20a%20question%20about%20your%20cakes.";
+const WHATSAPP_URL = "https://wa.me/254713380906?text=Hello%20Sweet%20Serenity!%20I%20have%20a%20question%20about%20your%20cakes.";
 
 function NotFoundComponent() {
   return (

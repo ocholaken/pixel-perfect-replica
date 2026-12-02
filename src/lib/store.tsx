@@ -33,7 +33,7 @@ export function useProducts() {
         const source = data && data.length > 0 ? data : CAKES.map((cake) => ({
           ...cake,
           image: cake.image_url,
-          category: cake.category === "Chocolate" ? "Chocolate Lovers" : cake.category,
+          category: cake.category || "Signature",
           active: true,
         }));
         const visible = source

@@ -7,7 +7,7 @@ import { useCart } from "../lib/store";
 
 export const Route = createFileRoute("/shop")({ component: Shop });
 
-const filters = ["All", "Signature", "Chocolate", "Fruit & Fresh", "Luxury", "Classic"] as const;
+const filters = ["All", "Signature", "Fruita & Fresh", "Luxury", "Classic"] as const;
 
 function Shop() {
   const [search, setSearch] = useState("");
@@ -19,8 +19,9 @@ function Shop() {
 
   const searching = search.trim().length > 0;
   const shown = useMemo(() => CAKES.filter((cake) => {
-    const matchesFilter = filter === "All" || (filter === "Chocolate" ? cake.category === "Chocolate" : cake.category === filter);
-    const haystack = `${cake.name} ${cake.description} ${cake.category}`.toLowerCase();
+    const category = cake.category || "Signature";
+    const matchesFilter = filter === "All" || category === filter;
+    const haystack = `${cake.name} ${cake.description} ${category}`.toLowerCase();
     return matchesFilter && (!searching || haystack.includes(search.trim().toLowerCase()));
   }), [filter, search, searching]);
 
@@ -30,7 +31,7 @@ function Shop() {
   };
 
   const openCake = (cake: (typeof CAKES)[number]) => { setQuantity(1); setSelectedSize(cake.sizes[0] ?? "Standard"); setSelected(cake); };
-  const categories = ["Signature", "Chocolate", "Fruit & Fresh", "Luxury", "Classic"] as const;
+  const categories = ["Signature", "Fruita & Fresh", "Luxury", "Classic"] as const;
 
   return (
     <main className="min-h-screen w-full overflow-hidden bg-[#FDFBF7] px-4 py-12 text-[#2B2118]">
@@ -56,11 +57,15 @@ function Shop() {
           </div>
         ) : searching ? (
           <CakeGrid cakes={shown} openCake={openCake} addCake={addCake} />
+        ) : filter === "All" ? (
+          <div className="mt-12">
+            <CakeGrid cakes={shown} openCake={openCake} addCake={addCake} />
+          </div>
         ) : (
           <div className="mt-12 space-y-14">
             {categories.map((category) => {
-              const categoryCakes = shown.filter((cake) => cake.category === category);
-              return categoryCakes.length ? <section key={category}><div className="mb-7 flex items-center gap-5"><h2 className="font-serif text-3xl">{category === "Chocolate" ? "Chocolate Lovers" : category}</h2><div className="h-px flex-1 bg-[#E5D7BB]" /></div><CakeGrid cakes={categoryCakes} openCake={openCake} addCake={addCake} /></section> : null;
+              const categoryCakes = shown.filter((cake) => (cake.category || "Signature") === category);
+              return categoryCakes.length ? <section key={category}><div className="mb-7 flex items-center gap-5"><h2 className="font-serif text-3xl">{category}</h2><div className="h-px flex-1 bg-[#E5D7BB]" /></div><CakeGrid cakes={categoryCakes} openCake={openCake} addCake={addCake} /></section> : null;
             })}
           </div>
         )}
@@ -74,7 +79,7 @@ function Shop() {
               <img src={selected.image_url} alt={selected.name} onError={(event) => { const image = event.currentTarget; if (image.src.endsWith("/images/cakes/hero.jpg")) return; image.src = "/images/cakes/hero.jpg"; }} className="h-72 w-full object-cover md:h-full" />
               <div className="p-7 md:p-10">
                 {selected.badge && <span className="rounded-full bg-[#FFF1CC] px-3 py-1 text-[10px] font-bold tracking-widest text-[#80601F]">{selected.badge.toUpperCase()}</span>}
-                <p className="mt-5 text-[10px] font-bold tracking-[0.2em] text-[#C9A86A]">{selected.category.toUpperCase()}</p>
+                <p className="mt-5 text-[10px] font-bold tracking-[0.2em] text-[#C9A86A]">{(selected.category || "Signature").toUpperCase()}</p>
                 <h2 className="mt-2 font-serif text-4xl">{selected.name}</h2>
                 <p className="mt-4 leading-7 text-[#756858]">{selected.description}</p>
                 <div className="mt-5 flex flex-wrap gap-2 text-xs">
@@ -105,17 +110,17 @@ function Shop() {
 
 function CakeGrid({ cakes, openCake, addCake }: { cakes: typeof CAKES; openCake: (cake: typeof CAKES[number]) => void; addCake: (cake: typeof CAKES[number], amount?: number) => void }) {
   return (
-    <div className="mt-8 grid w-full grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+    <div className="mt-8 grid w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
       {cakes.map((cake) => (
         <article key={cake.id} className="group flex min-w-0 flex-col overflow-hidden rounded-[24px] border border-[#E5D7BB] bg-white shadow-[0_12px_40px_rgba(92,67,35,.08)] transition duration-300 hover:-translate-y-2 hover:border-[#C9A227] hover:shadow-xl">
-          <button type="button" onClick={() => openCake(cake)} className="relative block h-[280px] w-full overflow-hidden">
+          <button type="button" onClick={() => openCake(cake)} className="relative block w-full overflow-hidden">
             {cake.badge && <span className={`absolute left-4 top-4 z-10 rounded-full px-3 py-1 text-[10px] font-bold tracking-wider ${cake.badge === "Luxury" ? "bg-[#2B2118] text-white" : "bg-[#C9A86A] text-white"}`}>{cake.badge}</span>}
-            <div className="h-[280px] w-full overflow-hidden bg-[#F5EFE6]">
-              <img src={cake.image_url} alt={cake.name} className="w-full h-full object-cover transition duration-700 group-hover:scale-105" loading="lazy" onError={(e)=>{e.currentTarget.src='https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=800&q=80'}} />
+            <div className="w-full aspect-[4/5] bg-white overflow-hidden">
+              <img src={cake.image_url} alt={cake.name} className="w-full h-full object-contain object-center" loading="lazy" onError={(e)=>{e.currentTarget.src='https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=800&q=80'}} />
             </div>
           </button>
           <div className="flex flex-1 flex-col p-6">
-            <p className="text-[10px] font-bold tracking-widest text-[#C9A227]">LUXURY</p>
+            <p className="text-[10px] font-bold tracking-widest text-[#C9A227]">{(cake.category || "Signature").toUpperCase()}</p>
             <button type="button" onClick={() => openCake(cake)} className="mt-2 text-left font-serif text-2xl">{cake.name}</button>
             <p className="mt-2 line-clamp-2 min-h-12 text-sm leading-6 text-[#756858]">{cake.description}</p>
             <p className="mt-3 text-xs font-bold text-[#9A8060]">{cake.flavours.join(" · ")}</p>

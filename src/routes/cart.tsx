@@ -1,9 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
-import { toast } from "sonner";
-import { useCart, formatCartItemName, supportsTopperName } from "../lib/store";
-import { kgPriceBreakdown } from "../lib/cake-weights";
-import { supabase } from "../lib/supabaseClient";
+import {
+  FALLBACK_CAKE_IMAGE,
+  formatCartItemName,
+  getSafeCakeImage,
+  supportsTopperName,
+  useCart,
+} from "../lib/store";
+import { calculateKgPrice, kgPriceBreakdown } from "../lib/cake-weights";
 
 export const Route = createFileRoute("/cart")({ component: CartPage });
 
@@ -11,15 +15,7 @@ function CartPage() {
   const { cart, setQuantity, setTopperName, remove, total } = useCart();
   const navigate = useNavigate();
 
-  const checkout = async () => {
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
-      toast("Please sign in to continue your atelier experience");
-      navigate({ to: "/account", state: { from: { pathname: "/checkout" } } });
-      return;
-    }
-    await navigate({ to: "/checkout" });
-  };
+  const checkout = () => void navigate({ to: "/checkout" });
 
   if (!cart.length) {
     return (
@@ -40,7 +36,14 @@ function CartPage() {
         <div>
           {cart.map((item) => (
             <div className="cart-row" key={item.key}>
-              <img src={item.image} alt="" />
+              <img
+                src={getSafeCakeImage(item.image)}
+                alt=""
+                onError={(event) => {
+                  event.currentTarget.onerror = null;
+                  event.currentTarget.src = FALLBACK_CAKE_IMAGE;
+                }}
+              />
               <div>
                 <strong>
                   {formatCartItemName(item)} - {item.size} - KSh{" "}
@@ -49,7 +52,14 @@ function CartPage() {
                 <div>{item.flavour}</div>
                 {item.weightKg !== undefined && (
                   <div className="text-xs text-[#756858]">
-                    {kgPriceBreakdown(item.basePrice ?? item.price / item.weightKg, item.weightKg)}
+                    {item.price ===
+                    calculateKgPrice(item.basePrice ?? item.price / item.weightKg, item.weightKg)
+                      ? kgPriceBreakdown(
+                          item.basePrice ?? item.price / item.weightKg,
+                          item.weightKg,
+                        )
+                      : `Size price KSh ${item.price.toLocaleString("en-KE")}`}{" "}
+                    × {item.quantity} = KSh {(item.price * item.quantity).toLocaleString("en-KE")}
                   </div>
                 )}
                 {supportsTopperName(item.slug) && (

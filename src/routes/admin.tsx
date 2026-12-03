@@ -7,13 +7,14 @@ import { BarChart3, Bell, CheckCircle2, Download, LayoutDashboard, Mail, Menu, M
 import { toast } from "sonner";
 import { isAdmin } from "../lib/admin";
 import { formatStoredOrderItemName } from "../lib/store";
-import { formatOrderSize } from "../lib/cake-weights";
+import { formatOrderSize, formatKgLabel, KG_OPTIONS, readSizePrices, writeSizePrices } from "../lib/cake-weights";
+import { CAKES } from "../data/cakes";
 
 export const Route = createFileRoute("/admin")({ component: Admin });
 
       type Order = { id:string; reference?:string; user_id?:string|null; user_email?:string|null; cake_name?:string|null; cake_type?:string|null; quantity?:number|null; price?:number|null; total?:number|null; subtotal?:number|null; status:string; delivery_date?:string|null; order_date?:string|null; delivery_address?:string|null; delivery_location?:string|null; phone?:string|null; customer_id?:string|null; created_at:string; items?:Array<{name:string;quantity:number;slug?:string;display_name?:string;topper_name?:string;size?:string;weight_kg?:number|null}>; customers?:{full_name:string;email?:string}|null };
       type Contact = { id:string; name:string; email:string; message:string; type:string; created_at:string; read:boolean };
-      type Tab = "Dashboard"|"Orders"|"Messages"|"Reports"|"Users"|"Analytics";
+      type Tab = "Dashboard"|"Orders"|"Messages"|"Reports"|"Users"|"Analytics"|"Size Pricing";
 
       function Admin() {
         const navigate = useNavigate();
@@ -78,7 +79,7 @@ export const Route = createFileRoute("/admin")({ component: Admin });
         const orderName = (order:Order) => order.items?.map(formatStoredOrderItemName).find(Boolean) || order.cake_name || "Atelier Cake";
         const orderType = (order:Order) => {
           const item = order.items?.[0];
-          const size = item?.size ? `Size: ${formatOrderSize(item.size, item.weight_kg, true)}` : "";
+          const size = item?.size ? `Size: ${formatOrderSize(item.size, item.weight_kg)}` : "";
           return [order.cake_type, size].filter(Boolean).join(" · ") || item && formatStoredOrderItemName(item) || "Celebration Cake";
         };
         const orderEmail = (order:Order) => order.user_email || order.customers?.email || "";
@@ -143,7 +144,7 @@ export const Route = createFileRoute("/admin")({ component: Admin });
           const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download=`gracies-report-${from.toISOString().slice(0,7)}.csv`;link.click();URL.revokeObjectURL(url);toast.success("Atelier report downloaded");
         };
 
-        const nav=[{name:"Dashboard" as Tab,icon:LayoutDashboard},{name:"Orders" as Tab,icon:ShoppingBag},{name:"Messages" as Tab,icon:MessageSquare},{name:"Reports" as Tab,icon:Download},{name:"Users" as Tab,icon:Users},{name:"Analytics" as Tab,icon:BarChart3}];
+        const nav=[{name:"Dashboard" as Tab,icon:LayoutDashboard},{name:"Orders" as Tab,icon:ShoppingBag},{name:"Messages" as Tab,icon:MessageSquare},{name:"Reports" as Tab,icon:Download},{name:"Users" as Tab,icon:Users},{name:"Analytics" as Tab,icon:BarChart3},{name:"Size Pricing" as Tab,icon:ShoppingBag}];
         const StatusBadge=({status}:{status:string})=>{const style=status==="confirmed"?"bg-[#c9a86a]/15 text-[#7c5c25]":status==="rejected"?"bg-red-50 text-red-600":"bg-[#fefaf3] text-[#7c5c25]";return <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${style}`}><i className={`h-1.5 w-1.5 rounded-full ${status==="confirmed"?"bg-green-600":status==="rejected"?"bg-red-500":"bg-[#c9a86a]"}`}/>{status}</span>};
         const KPI=({label,value,detail,icon:Icon}:{label:string,value:string,detail:string,icon:any})=><div className="rounded-[20px] border border-[#e8d5b5] bg-white p-5 shadow-[0_20px_60px_rgba(201,168,106,.12)]"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.16em] text-black/60">{label}</p><p className="mt-3 font-serif text-3xl text-black">{value}</p><p className="mt-2 text-xs text-black/50">{detail}</p></div><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#fefaf3] text-[#c9a86a]"><Icon size={20}/></span></div></div>;
 
@@ -168,6 +169,111 @@ export const Route = createFileRoute("/admin")({ component: Admin });
             {tab==="Users"&&<section className="rounded-[24px] border border-[#e8d5b5] bg-white p-5 shadow-[0_20px_60px_rgba(201,168,106,.12)] sm:p-6"><p className="font-serif text-2xl">Atelier Guests</p><p className="text-sm text-black/50">{profiles.length} registered profiles</p><div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{profiles.map(profile=><div key={profile.id} className="min-w-0 rounded-[18px] border border-[#e8d5b5] bg-[#fefaf3] p-4"><strong className="break-words">{profile.full_name||"Sweet Serenity guest"}</strong><p className="break-all text-sm text-black/50">{profile.email||"—"}</p><span className="mt-3 inline-block rounded-full bg-white px-3 py-1 text-xs text-[#c9a86a]">{profile.role||"client"}</span></div>)}</div></section>}
             {tab==="Reports"&&<section className="rounded-[24px] border border-[#e8d5b5] bg-white p-5 shadow-[0_20px_60px_rgba(201,168,106,.12)] sm:p-6"><p className="font-serif text-2xl">Atelier Reports</p><div className="mt-5 flex flex-wrap gap-2"><select value={dateRange} onChange={e=>setDateRange(e.target.value)} className="rounded-full border border-[#e8d5b5] px-4 py-2.5"><option value="month">This Month</option><option value="last">Last Month</option></select><button onClick={downloadCSV} className="rounded-full bg-[#c9a86a] px-5 py-2.5 text-sm font-semibold text-white">Download CSV</button></div></section>}
             {tab==="Analytics"&&<OrdersView/>}
+            {tab==="Size Pricing"&&<CakeSizePricingView/>}
           </main></div>
         </div>;
+}
+
+function CakeSizePricingView() {
+  const [prices, setPrices] = useState<Record<string, Record<string, string>>>({});
+  const [loadingPrices, setLoadingPrices] = useState(true);
+  const [savingSlug, setSavingSlug] = useState("");
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void supabase.from("products").select("slug,sizes").then(({ data, error: queryError }) => {
+      if (!active) return;
+      if (queryError) {
+        setLoadError(queryError.message);
+        setLoadingPrices(false);
+        return;
+      }
+      const current = new Map((data ?? []).map((product) => [product.slug, readSizePrices(product.sizes)]));
+      setPrices(Object.fromEntries(CAKES.map((cake) => [
+        cake.slug,
+        Object.fromEntries(Object.entries(current.get(cake.slug) ?? {}).map(([kg, price]) => [kg, String(price)])),
+      ])));
+      setLoadingPrices(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const savePrices = async (slug: string) => {
+    const cake = CAKES.find((item) => item.slug === slug);
+    if (!cake) return;
+    setSavingSlug(slug);
+    const configuredPrices = Object.fromEntries(
+      Object.entries(prices[slug] ?? {})
+        .filter(([, value]) => value.trim() !== "" && Number.isFinite(Number(value)) && Number(value) >= 0)
+        .map(([kg, value]) => [kg, Number(value)]),
+    );
+    const { data: current, error: readError } = await supabase
+      .from("products")
+      .select("sizes")
+      .eq("slug", cake.slug)
+      .maybeSingle();
+    if (readError) {
+      toast.error("Size prices could not be loaded.");
+      setSavingSlug("");
+      return;
+    }
+    const { error: saveError } = await supabase.from("products").upsert({
+      slug: cake.slug,
+      name: cake.name,
+      category: cake.category,
+      price: cake.price,
+      image: cake.image_url,
+      image_url: cake.image_url,
+      description: cake.description,
+      flavours: cake.flavours,
+      sizes: writeSizePrices(current?.sizes, configuredPrices),
+    }, { onConflict: "slug" });
+    if (saveError) {
+      toast.error("Size prices could not be saved.");
+      console.error("[Admin] Cake size pricing save failed.", saveError);
+    } else {
+      toast.success(`${cake.name} size prices saved.`);
+    }
+    setSavingSlug("");
+  };
+
+  if (loadingPrices) return <p className="rounded-[24px] border border-[#e8d5b5] bg-white p-6 text-sm text-black/50">Loading cake size prices...</p>;
+  if (loadError) return <p className="rounded-[24px] border border-red-200 bg-white p-6 text-sm text-red-700">{loadError}</p>;
+
+  return (
+    <section className="rounded-[24px] border border-[#e8d5b5] bg-white p-4 shadow-[0_20px_60px_rgba(201,168,106,.12)] sm:p-6">
+      <h2 className="font-serif text-2xl">Cake Size Pricing</h2>
+      <p className="mt-1 text-sm text-black/50">Set optional prices per cake size. Blank prices use the cake&apos;s base price multiplied by Kg.</p>
+      <div className="mt-6 grid gap-4">
+        {CAKES.map((cake) => (
+          <article key={cake.slug} className="rounded-[18px] border border-[#e8d5b5] bg-[#fefaf3] p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div><h3 className="font-semibold">{cake.name}</h3><p className="text-xs text-black/50">Base price: KSh {cake.price.toLocaleString("en-KE")} per Kg</p></div>
+              <button type="button" disabled={savingSlug === cake.slug} onClick={() => void savePrices(cake.slug)} className="rounded-full bg-[#c9a86a] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{savingSlug === cake.slug ? "Saving..." : "Save prices"}</button>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              {KG_OPTIONS.map((kg) => (
+                <label key={kg} className="text-xs font-semibold">
+                  {formatKgLabel(kg)}
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={prices[cake.slug]?.[String(kg)] ?? ""}
+                    onChange={(event) => setPrices((current) => ({
+                      ...current,
+                      [cake.slug]: { ...current[cake.slug], [String(kg)]: event.target.value },
+                    }))}
+                    className="mt-1 w-full rounded-lg border border-[#e8d5b5] bg-white px-3 py-2 text-sm"
+                    placeholder="Default"
+                  />
+                </label>
+              ))}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
 }

@@ -1,10 +1,7 @@
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { CAKES } from "../data/cakes";
-import { getCakePricing } from "../lib/cake-weights";
-import { useCart } from "../lib/store";
 import { TypewriterHero } from "../components/TypewriterHero";
 
 export const Route = createFileRoute("/")({ component: Home });
@@ -14,13 +11,7 @@ function Home() {
   const [fade, setFade] = useState(false);
   const transitionTimer = useRef<number | null>(null);
   const [direction, setDirection] = useState(1);
-  const { add } = useCart();
   const locationHash = useRouterState({ select: (state) => state.location.hash });
-  const addCake = (cake: (typeof CAKES)[number]) => {
-    const pricing = getCakePricing(cake.slug, cake.price);
-    add({ slug: cake.slug, name: cake.name, image: cake.image_url, ...pricing, flavour: cake.flavours[0] ?? "Signature selection" });
-    toast.success(`${cake.name} added to your cart`);
-  };
 
   useEffect(() => {
     if (!locationHash) return;
@@ -80,7 +71,7 @@ function Home() {
           {featured.map((cake) => (
             <article key={cake.id} className="group overflow-hidden rounded-[24px] border border-[#E5D7BB] bg-white shadow-[0_14px_45px_rgba(92,67,35,.08)]">
               <div className="relative overflow-hidden"><img src={cake.image_url} alt={cake.name} loading="lazy" decoding="async" onError={(event) => { const image = event.currentTarget; if (image.src.endsWith("/images/cakes/hero.jpg")) return; image.src = "/images/cakes/hero.jpg"; }} className="h-[280px] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 sm:h-[320px] md:h-[280px]" />{cake.badge && <span className={`absolute left-4 top-4 rounded-full px-3 py-1 text-[10px] font-bold ${cake.badge === "Luxury" ? "bg-[#2B2118] text-white" : "bg-[#C9A86A] text-white"}`}>{cake.badge}</span>}</div>
-              <div className="p-6"><p className="text-[10px] font-bold tracking-[0.2em] text-[#C9A86A]">{cake.category.toUpperCase()}</p><h3 className="mt-2 font-serif text-2xl">{cake.name}</h3><p className="mt-2 min-h-12 text-sm leading-6 text-[#756858]">{cake.description}</p><strong className="mt-4 block text-lg">KSh {cake.price.toLocaleString("en-KE")}</strong><div className="mt-5 grid grid-cols-3 gap-2"><Link to="/shop" className="rounded-full border border-[#D9C39A] px-2 py-3 text-center text-xs font-bold">View Details</Link><Link to="/cart" onClick={() => addCake(cake)} className="rounded-full bg-[#C9A86A] px-2 py-3 text-center text-xs font-bold text-white">Order Now</Link><button type="button" onClick={() => addCake(cake)} className="rounded-full bg-[#2B2118] px-2 py-3 text-xs font-bold text-white">Add</button></div></div>
+              <div className="p-6"><p className="text-[10px] font-bold tracking-[0.2em] text-[#C9A86A]">{cake.category.toUpperCase()}</p><h3 className="mt-2 font-serif text-2xl">{cake.name}</h3><p className="mt-2 min-h-12 text-sm leading-6 text-[#756858]">{cake.description}</p><strong className="mt-4 block text-lg">KSh {cake.price.toLocaleString("en-KE")}</strong><div className="mt-5 grid grid-cols-3 gap-2"><Link to="/product/$slug" params={{ slug: cake.slug }} className="rounded-full border border-[#D9C39A] px-2 py-3 text-center text-xs font-bold">View Details</Link><Link to="/product/$slug" params={{ slug: cake.slug }} className="rounded-full bg-[#C9A86A] px-2 py-3 text-center text-xs font-bold text-white">Order Now</Link><Link to="/product/$slug" params={{ slug: cake.slug }} className="rounded-full bg-[#2B2118] px-2 py-3 text-center text-xs font-bold text-white">Add</Link></div></div>
             </article>
           ))}
         </div>

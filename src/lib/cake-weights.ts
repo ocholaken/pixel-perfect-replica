@@ -1,4 +1,4 @@
-export const KG_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5] as const;
+export const KG_OPTIONS = [0.25, 0.5, 1, 2, 3, 5] as const;
 
 const greatestCommonDivisor = (left: number, right: number): number =>
   right === 0 ? left : greatestCommonDivisor(right, left % right);
@@ -32,12 +32,12 @@ export const formatOrderSize = (
   size?: string,
   weightKg?: number | null,
   includeDecimal = false,
-): string =>
-  weightKg != null
-    ? includeDecimal
-      ? formatKgDetails(weightKg)
-      : formatKgLabel(weightKg)
-    : (size ?? "—");
+): string => {
+  const parsedSize = size?.match(/^(\d+(?:\.\d+)?)\s*Kg$/i);
+  const kg = weightKg ?? (parsedSize ? Number(parsedSize[1]) : undefined);
+  if (kg === undefined) return size ?? "—";
+  return includeDecimal ? formatKgDetails(kg) : formatKgLabel(kg);
+};
 export const calculateKgPrice = (basePrice: number, kg: number): number =>
   Math.round(basePrice * kg);
 
@@ -45,13 +45,42 @@ export function kgPriceBreakdown(basePrice: number, kg: number): string {
   return `KSh ${basePrice.toLocaleString("en-KE")} x ${formatKgLabel(kg)} = KSh ${calculateKgPrice(basePrice, kg).toLocaleString("en-KE")}`;
 }
 
-export function getCakePricing(slug: string, basePrice: number, kg = 1) {
-  if (slug === "cupcakes") {
-    return { size: "Box of 6", price: basePrice, basePrice };
-  }
+export function readSizePrices(value: unknown): Record<string, number> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const stored = value as { kgPrices?: unknown };
+  if (!stored.kgPrices || typeof stored.kgPrices !== "object" || Array.isArray(stored.kgPrices))
+    return {};
+  return Object.fromEntries(
+    Object.entries(stored.kgPrices).filter(
+      ([, price]) => typeof price === "number" && Number.isFinite(price) && price >= 0,
+    ),
+  );
+}
+
+export function writeSizePrices(existing: unknown, prices: Record<string, number | undefined>) {
+  const previousSizes = Array.isArray(existing)
+    ? existing
+    : existing && typeof existing === "object" && !Array.isArray(existing)
+      ? (existing as { previousSizes?: unknown }).previousSizes
+      : undefined;
+  const kgPrices = Object.fromEntries(
+    Object.entries(prices).filter(
+      ([, price]) => typeof price === "number" && Number.isFinite(price) && price >= 0,
+    ),
+  );
+  return { ...(previousSizes === undefined ? {} : { previousSizes }), kgPrices };
+}
+
+export function getCakePricing(
+  slug: string,
+  basePrice: number,
+  kg: number,
+  sizePrices: Record<string, number> = {},
+) {
+  const explicitPrice = sizePrices[String(kg)];
   return {
     size: formatKgLabel(kg),
-    price: calculateKgPrice(basePrice, kg),
+    price: explicitPrice ?? calculateKgPrice(basePrice, kg),
     basePrice,
     weightKg: kg,
   };

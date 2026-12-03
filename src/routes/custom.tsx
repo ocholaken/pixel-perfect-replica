@@ -1,19 +1,41 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CalendarDays, Clock3, Gift, Loader2, MapPin, Palette, Sparkles } from "lucide-react";
-import { FormEvent, useMemo, useState, type ReactNode } from "react";
+import { FormEvent, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "../lib/supabaseClient";
 
 export const Route = createFileRoute("/custom")({ component: Custom });
 
 const CAKE_TYPES = ["Birthday", "Wedding", "Graduation", "Celebration"];
-const SIZES = ["6 inch", "8 inch", "10 inch", "12 inch"];
+const SIZES = [
+  { kg: 0.25, label: "1/4 Kg", servings: "Serves 4-6" },
+  { kg: 0.5, label: "1/2 Kg", servings: "Serves 6-8" },
+  { kg: 1, label: "1 Kg", servings: "Serves 10-12" },
+  { kg: 2, label: "2 Kg", servings: "Serves 18-20" },
+  { kg: 3, label: "3 Kg", servings: "Serves 25-30" },
+  { kg: 5, label: "5 Kg", servings: "Serves 40-45" },
+];
+type CakeSizeKg = (typeof SIZES)[number]["kg"];
+const SIZE_BASE_PRICES: Record<CakeSizeKg, number> = {
+  0.25: 1470,
+  0.5: 2940,
+  1: 5880,
+  2: 11760,
+  3: 17640,
+  5: 29400,
+};
+const getSizeBasePrice = (kg: CakeSizeKg) => {
+  const price = SIZE_BASE_PRICES[kg];
+  if (price === undefined) throw new Error(`No custom cake price configured for ${kg} Kg.`);
+  return price;
+};
 const TIERS = ["1", "2", "3", "4"];
 const FLAVOURS = ["Vanilla", "Chocolate", "Red velvet", "Caramel"];
 const FROSTINGS = ["Buttercream", "Fondant", "Cream cheese"];
 
 function Custom() {
-  const [size, setSize] = useState("8 inch");
+  const [size, setSize] = useState("");
+  const [sizeError, setSizeError] = useState("");
   const [tiers, setTiers] = useState("1");
   const [type, setType] = useState("Birthday");
   const [flavour, setFlavour] = useState("Vanilla");
@@ -22,13 +44,18 @@ function Custom() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const estimate = useMemo(
-    () => 2800 + (Number(size.split(" ")[0]) || 8) * 160 + Number(tiers) * 1800 + (type === "Wedding" ? 3500 : 0),
-    [size, tiers, type],
-  );
+  const selectedSize = SIZES.find((item) => String(item.kg) === size);
+  const estimate = selectedSize
+    ? getSizeBasePrice(selectedSize.kg) + (Number(tiers) - 1) * 1800 + (type === "Wedding" ? 3500 : 0)
+    : 0;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!selectedSize) {
+      setSizeError("Kindly select a cake size in Kg to continue.");
+      toast.error("Kindly select a cake size in Kg to continue.");
+      return;
+    }
     const form = new FormData(event.currentTarget);
     const tierCount = Number(tiers);
     setLoading(true);
@@ -36,7 +63,7 @@ function Custom() {
     const { error } = await supabase.from("cake_orders").insert({
       reference,
       cake_type: type,
-      size,
+      size: selectedSize.label,
       tiers: tierCount,
       number_of_tiers: tierCount,
       flavour,
@@ -87,10 +114,10 @@ function Custom() {
                 <div className="p-6 text-white">
                   <p className="text-[10px] font-bold tracking-[0.28em] text-[#C9A86A]">YOUR CAKE VISION</p>
                   <h2 className="mt-3 font-serif text-3xl">{type} Atelier Cake</h2>
-                  <p className="mt-3 text-sm leading-6 text-[#D6C7B0]">{size} · {tiers === "1" ? "Single tier" : `${tiers} tiers`} · {flavour} · {frosting}</p>
+                  <p className="mt-3 text-sm leading-6 text-[#D6C7B0]">{selectedSize?.label ?? "Select a Kg size"} · {tiers === "1" ? "Single tier" : `${tiers} tiers`} · {flavour} · {frosting}</p>
                   <div className="mt-6 border-t border-white/10 pt-5">
                     <span className="text-xs text-[#D6C7B0]">Estimated investment</span>
-                    <strong className="mt-1 block font-serif text-3xl text-[#D8B875]">KES {estimate.toLocaleString("en-KE")}</strong>
+                    <strong className="mt-1 block font-serif text-3xl text-[#D8B875]">{selectedSize ? `KES ${estimate.toLocaleString("en-KE")}` : "Select a Kg size"}</strong>
                   </div>
                 </div>
               </div>
@@ -106,7 +133,7 @@ function Custom() {
               </fieldset>
 
               <div className="mt-7 grid gap-5 sm:grid-cols-3">
-                <Field label="Size"><select value={size} onChange={(event) => setSize(event.target.value)}>{SIZES.map((item) => <option key={item}>{item}</option>)}</select></Field>
+                <Field label="Size"><><select required value={size} onInvalid={(event) => { const message = "Kindly select a cake size in Kg to continue."; event.currentTarget.setCustomValidity(message); setSizeError(message); }} onChange={(event) => { event.currentTarget.setCustomValidity(""); setSize(event.target.value); setSizeError(""); }}><option value="" disabled>Select size in Kg</option>{SIZES.map((item) => <option key={item.kg} value={String(item.kg)}>{item.label} - {item.servings}</option>)}</select>{sizeError && <span className="mt-2 block text-xs font-semibold text-red-700">{sizeError}</span>}</></Field>
                 <Field label="Number of tiers"><select value={tiers} onChange={(event) => setTiers(event.target.value)}>{TIERS.map((item) => <option key={item} value={item}>{item}</option>)}</select></Field>
                 <Field label="Flavour"><select value={flavour} onChange={(event) => setFlavour(event.target.value)}>{FLAVOURS.map((item) => <option key={item}>{item}</option>)}</select></Field>
               </div>
@@ -135,7 +162,7 @@ function Custom() {
               <div className="mt-5"><Field label="Additional instructions"><textarea name="instructions" rows={3} placeholder="Dietary needs, delivery notes or anything else our atelier should know"/></Field></div>
 
               <div className="mt-7 flex flex-col gap-3 border-t border-[#EEE4D4] pt-6 sm:flex-row sm:items-center sm:justify-between">
-                <div><span className="text-xs font-bold uppercase tracking-[0.18em] text-[#756858]">Estimated total</span><strong className="mt-1 block font-serif text-3xl text-[#80601F]">KES {estimate.toLocaleString("en-KE")}</strong></div>
+                <div><span className="text-xs font-bold uppercase tracking-[0.18em] text-[#756858]">Estimated total</span><strong className="mt-1 block font-serif text-3xl text-[#80601F]">{selectedSize ? `KES ${estimate.toLocaleString("en-KE")}` : "Select a Kg size"}</strong></div>
                 <button disabled={loading} className="flex h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#C9A86A] to-[#A88B4F] px-7 text-sm font-bold text-white shadow-lg disabled:opacity-70 sm:min-w-[230px]">{loading ? <><Loader2 size={18} className="animate-spin"/>Submitting...</> : <>Request Custom Cake <Sparkles size={17}/></>}</button>
               </div>
             </form>

@@ -5,13 +5,18 @@ import { toast } from "sonner";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabaseClient";
 import { isAdmin } from "../../lib/admin";
+import { formatStoredOrderItemName } from "../../lib/store";
+import { formatOrderSize } from "../../lib/cake-weights";
 
 export const Route = createFileRoute("/admin/orders")({ component: AdminOrdersPage });
 
-type Order = { id: string; user_name?: string; user_email?: string; cake_name?: string; items?: any[]; total_price?: number; total?: number; subtotal?: number; status?: string; created_at?: string };
+type Order = { id: string; user_name?: string; user_email?: string; cake_name?: string; items?: Array<{ slug?: string; name?: string; display_name?: string; cake_name?: string; topper_name?: string; size?: string; weight_kg?: number | null }>; total_price?: number; total?: number; subtotal?: number; status?: string; created_at?: string };
 const currency = (value: number) => `KSh ${value.toLocaleString("en-KE")}`;
 const shortId = (id: string) => `SS-${id.replace(/-/g, "").slice(-6).toUpperCase()}`;
-const itemLabel = (order: Order) => Array.isArray(order.items) ? order.items.map((item) => item?.name ?? item?.cake_name).filter(Boolean).join(", ") || order.cake_name || "Atelier order" : order.cake_name || "Atelier order";
+const itemLabel = (order: Order) => Array.isArray(order.items) ? order.items.map((item) => {
+  const name = formatStoredOrderItemName(item) || item?.cake_name;
+  return name ? `${name} - Size: ${formatOrderSize(item?.size, item?.weight_kg, true)}` : "";
+}).filter(Boolean).join(", ") || order.cake_name || "Atelier order" : order.cake_name || "Atelier order";
 
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = { pending: "border-[#F59E0B]/30 bg-[#FEF3C7] text-[#92400E]", confirmed: "border-[#22C55E]/30 bg-[#DCFCE7] text-[#166534]", delivered: "border-[#059669] bg-[#059669] text-white", cancelled: "border-[#FCA5A5] bg-[#FEE2E2] text-[#991B1B]" };

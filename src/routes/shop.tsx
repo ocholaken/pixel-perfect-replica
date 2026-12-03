@@ -4,6 +4,7 @@ import { motion, useScroll, useTransform, type Variants } from "framer-motion";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CAKES } from "../data/cakes";
+import { getCakePricing, KG_OPTIONS, formatKgDecimal, formatKgFraction, formatKgLabel, kgPriceBreakdown, parseCustomKg } from "../lib/cake-weights";
 import { useCart } from "../lib/store";
 
 export const Route = createFileRoute("/shop")({ component: Shop });
@@ -36,7 +37,9 @@ function Shop() {
   const [filter, setFilter] = useState<(typeof filters)[number]>("All");
   const [selected, setSelected] = useState<(typeof CAKES)[number] | null>(null);
   const [quantity, setQuantity] = useState(1);
-  const [selectedSize, setSelectedSize] = useState("");
+  const [selectedKg, setSelectedKg] = useState(1);
+  const [customKg, setCustomKg] = useState("");
+  const [customKgSelected, setCustomKgSelected] = useState(false);
   const { add } = useCart();
 
   const searching = search.trim().length > 0;
@@ -47,12 +50,16 @@ function Shop() {
     return matchesFilter && (!searching || haystack.includes(search.trim().toLowerCase()));
   }), [filter, search, searching]);
 
-  const addCake = (cake: (typeof CAKES)[number], amount = 1, size = cake.sizes[0] ?? "Standard") => {
-    add({ slug: cake.slug, name: cake.name, image: cake.image_url, size, flavour: cake.flavours[0] ?? "Atelier selection", price: cake.price, quantity: amount });
+  const addCake = (cake: (typeof CAKES)[number], amount = 1, kg = 1) => {
+    const pricing = getCakePricing(cake.slug, cake.price, kg);
+    add({ slug: cake.slug, name: cake.name, image: cake.image_url, ...pricing, flavour: cake.flavours[0] ?? "Atelier selection", quantity: amount });
     toast.success(`${cake.name} added to your cart`);
   };
 
-  const openCake = (cake: (typeof CAKES)[number]) => { setQuantity(1); setSelectedSize(cake.sizes[0] ?? "Standard"); setSelected(cake); };
+  const openCake = (cake: (typeof CAKES)[number]) => { setQuantity(1); setSelectedKg(1); setCustomKg(""); setCustomKgSelected(false); setSelected(cake); };
+  const customWeight = customKgSelected ? parseCustomKg(customKg) : undefined;
+  const effectiveKg = customKgSelected ? customWeight : selectedKg;
+  const selectedPrice = selected ? (selected.slug === "cupcakes" ? selected.price : effectiveKg ? getCakePricing(selected.slug, selected.price, effectiveKg).price : undefined) : undefined;
   const categories = ["Signature", "Fruita & Fresh", "Luxury", "Classic"] as const;
 
   return (
@@ -128,15 +135,37 @@ function Shop() {
                   <div className="flex justify-between gap-4"><dt className="font-bold">Sweetness</dt><dd className="text-right text-[#756858]">{selected.sweetness}</dd></div>
                   <div className="flex justify-between gap-4"><dt className="font-bold">Cream & frosting</dt><dd className="text-right text-[#756858]">{selected.frosting}</dd></div>
                 </dl>
-                <strong className="mt-6 block text-2xl text-[#2B2118]">KSh {selected.price.toLocaleString("en-KE")}</strong>
-                <fieldset className="mt-6">
-                  <legend className="mb-3 text-sm font-bold">Cake size</legend>
-                  <div className="flex flex-wrap gap-2">{selected.sizes.map((size) => <button key={size} type="button" onClick={() => setSelectedSize(size)} className={`rounded-full border px-4 py-2 text-sm font-bold ${selectedSize === size ? "border-[#2B2118] bg-[#2B2118] text-white" : "border-[#E3D2AE] bg-white text-[#756858]"}`}>{size}</button>)}</div>
-                </fieldset>
+                <strong className="mt-6 block text-2xl text-[#2B2118]">{selectedPrice === undefined ? "Enter a valid Kg amount" : `KSh ${selectedPrice.toLocaleString("en-KE")}`}</strong>
+                {selected.slug === "cupcakes" ? (
+                  <p className="mt-2 text-sm text-[#756858]">Sold per Box of 6</p>
+                ) : (
+                  <>
+                    {effectiveKg !== undefined && <p className="mt-2 text-sm text-[#756858]">{kgPriceBreakdown(selected.price, effectiveKg)}</p>}
+                    <fieldset className="mt-6">
+                      <legend className="mb-3 text-sm font-bold">Select Kg</legend>
+                      <div className="flex flex-wrap gap-2">
+                        {KG_OPTIONS.map((kg) => (
+                          <button key={kg} type="button" onClick={() => { setSelectedKg(kg); setCustomKgSelected(false); }} className={`rounded-full border px-3 py-2 text-sm ${!customKgSelected && selectedKg === kg ? "border-[#E91E63] bg-[#E91E63] text-white" : "border-[#E3D2AE] bg-white text-[#756858]"}`}>
+                            <span className="font-bold">{formatKgFraction(kg)} Kg</span>
+                            <small className="ml-1 text-[10px]">({formatKgDecimal(kg)} Kg)</small>
+                          </button>
+                        ))}
+                        <button type="button" onClick={() => { setCustomKgSelected(true); setCustomKg(""); }} className={`rounded-full border px-4 py-2 text-sm font-bold ${customKgSelected ? "border-[#E91E63] bg-[#E91E63] text-white" : "border-[#E3D2AE] bg-white text-[#756858]"}`}>Custom Kg</button>
+                      </div>
+                      {customKgSelected && (
+                        <label className="mt-4 block text-sm font-semibold">
+                          Custom Kg
+                          <input type="number" min="0.25" step="any" value={customKg} onChange={(event) => setCustomKg(event.target.value)} className="form-control mt-1" placeholder="e.g. 0.25, 1.25, 2.5" />
+                          {effectiveKg !== undefined && <span className="mt-1 block text-xs text-[#756858]">{formatKgLabel(effectiveKg)} ({formatKgDecimal(effectiveKg)} Kg)</span>}
+                        </label>
+                      )}
+                    </fieldset>
+                  </>
+                )}
                 <div className="mt-7 flex items-center gap-3"><span className="text-sm font-bold">Quantity</span><button type="button" onClick={() => setQuantity(Math.max(1, quantity - 1))} className="h-10 w-10 rounded-full border">−</button><span className="w-8 text-center font-bold">{quantity}</span><button type="button" onClick={() => setQuantity(quantity + 1)} className="h-10 w-10 rounded-full border">+</button></div>
                 <div className="mt-7 grid gap-3 sm:grid-cols-2">
-                  <button type="button" onClick={() => addCake(selected, quantity, selectedSize)} className="flex items-center justify-center gap-2 rounded-full bg-[#2B2118] px-5 py-3 text-sm font-bold text-white"><ShoppingBag size={18} />Add to Cart</button>
-                  <Link to="/cart" onClick={() => addCake(selected, quantity, selectedSize)} className="rounded-full bg-[#C9A86A] px-5 py-3 text-center text-sm font-bold text-white">Order Now</Link>
+                  <button type="button" disabled={selected.slug !== "cupcakes" && effectiveKg === undefined} onClick={() => addCake(selected, quantity, effectiveKg ?? 1)} className="flex items-center justify-center gap-2 rounded-full bg-[#2B2118] px-5 py-3 text-sm font-bold text-white disabled:opacity-50"><ShoppingBag size={18} />Add to Cart</button>
+                  <Link to="/cart" onClick={(event) => { if (selected.slug !== "cupcakes" && effectiveKg === undefined) { event.preventDefault(); return; } addCake(selected, quantity, effectiveKg ?? 1); }} className={`rounded-full bg-[#C9A86A] px-5 py-3 text-center text-sm font-bold text-white ${selected.slug !== "cupcakes" && effectiveKg === undefined ? "pointer-events-none opacity-50" : ""}`}>Order Now</Link>
                 </div>
               </div>
             </div>
@@ -210,7 +239,7 @@ function CakeCard({
         <button type="button" onClick={() => openCake(cake)} className="text-left font-serif text-2xl leading-7">{cake.name}</button>
         <p className="line-clamp-3 text-sm leading-6 text-[#756858]">{cake.description}</p>
         {cake.flavours.length > 0 && <p className="text-xs font-bold text-[#9A8060]">{cake.flavours.join(" · ")}</p>}
-        <strong className="block text-lg text-[#C9A227]">KSh {cake.price.toLocaleString("en-KE")}</strong>
+        <strong className="block text-lg text-[#C9A227]">KSh {cake.price.toLocaleString("en-KE")} {cake.slug === "cupcakes" ? "per Box" : "per Kg"}</strong>
         <div className="mt-3 grid w-full grid-cols-2 gap-3">
           <button type="button" onClick={() => addCake(cake)} className="min-w-0 rounded-full bg-[#2B2118] px-3 py-3 text-xs font-bold text-white">Add to Cart</button>
           <Link to="/cart" onClick={() => addCake(cake)} className="min-w-0 rounded-full bg-[#C9A227] px-3 py-3 text-center text-xs font-bold text-white">Order Now</Link>

@@ -5,12 +5,14 @@ import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../context/AuthContext";
 import { isAdmin } from "../lib/admin";
 import { toast } from "sonner";
+import { formatStoredOrderItemName } from "../lib/store";
+import { formatOrderSize } from "../lib/cake-weights";
 
 type Order = {
   id: string;
   reference?: string | null;
   cake_name?: string | null;
-  items?: Array<{ name?: string }> | null;
+  items?: Array<{ slug?: string; name?: string; display_name?: string; topper_name?: string; size?: string; weight_kg?: number | null }> | null;
   total?: number | string | null;
   subtotal?: number | string | null;
   status?: string | null;
@@ -18,6 +20,10 @@ type Order = {
 };
 
 const currency = (value: number) => `KSh ${Math.round(value).toLocaleString("en-KE")}`;
+const orderCakeNames = (order: Order, includeSize = false) => order.items?.map((item) => {
+  const name = formatStoredOrderItemName(item);
+  return name && includeSize && item.size ? `${name} - Size: ${formatOrderSize(item.size, item.weight_kg, true)}` : name;
+}).filter(Boolean).join(", ") || order.cake_name?.trim() || "Atelier Cake";
 
 const formatOrderDate = (value?: string | null) => {
   if (!value) return "-";
@@ -87,7 +93,7 @@ function AccountPage() {
     const pendingCount = orders.filter((order) => order.status?.toLowerCase() === "pending").length;
     const cakeCounts = new Map<string, number>();
     orders.forEach((order) => {
-      const cakeName = order.cake_name?.trim() || order.items?.[0]?.name?.trim() || "Atelier Cake";
+      const cakeName = orderCakeNames(order);
       cakeCounts.set(cakeName, (cakeCounts.get(cakeName) ?? 0) + 1);
     });
     const favouriteCake = [...cakeCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "No selection yet";
@@ -201,7 +207,7 @@ function AccountPage() {
                   <table className="w-full min-w-[720px] text-left">
                     <thead className="bg-[#FCF9F3] text-[10px] font-bold tracking-[0.16em] text-[#887862]"><tr><th className="px-7 py-4">Order ID</th><th className="px-4 py-4">Cake / Items</th><th className="px-4 py-4">Date</th><th className="px-4 py-4">Total</th><th className="px-7 py-4">Status</th></tr></thead>
                     <tbody>{sortedOrders.map((order) => {
-                      const cakeNames = order.cake_name || order.items?.map((item) => item.name).filter(Boolean).join(", ") || "Atelier Cake";
+                      const cakeNames = orderCakeNames(order, true);
                       const total = Number(order.total ?? order.subtotal ?? 0);
                       return <tr key={order.id} className="border-t border-[#F3EDE1] transition-colors hover:bg-[#FFFDF8]"><td className="px-7 py-5 text-sm font-bold text-[#2B2118]">{shortReference(order)}</td><td className="px-4 py-5 text-sm text-[#594A39]">{cakeNames}</td><td className="px-4 py-5 text-sm text-[#756858]">{formatOrderDate(order.created_at)}</td><td className="px-4 py-5 text-sm font-semibold text-[#2B2118]">{currency(total)}</td><td className="px-7 py-5"><StatusBadge status={order.status} /></td></tr>;
                     })}</tbody>

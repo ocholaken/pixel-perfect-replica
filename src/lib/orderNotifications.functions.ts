@@ -17,6 +17,12 @@ const orderNotificationSchema = z.object({
   deliveryType: z.string().min(1),
   location: z.string(),
   total: z.number().finite().nonnegative(),
+  items: z.array(z.object({
+    name: z.string().min(1),
+    size: z.string().min(1),
+    price: z.number().finite().nonnegative(),
+    quantity: z.number().int().positive(),
+  })).min(1),
 });
 
 async function attemptNotification(
@@ -57,6 +63,9 @@ export const sendOrderNotifications = createServerFn({ method: "POST" })
     };
     const { sendOrderConfirmationTemplate, sendWhatsAppMessage } = await import("./whatsapp");
     const { createCakeEvent } = await import("./googleCalendar");
+    const orderLines = cake.items.map((item) =>
+      `${item.name}, ${item.size}, KSh ${item.price.toLocaleString("en-KE")}${item.quantity > 1 ? ` x ${item.quantity}` : ""}`,
+    );
 
     const calendarEventCreated = await attemptNotification("Google Calendar event", () =>
       createCakeEvent(cake),
@@ -65,9 +74,10 @@ export const sendOrderNotifications = createServerFn({ method: "POST" })
       sendOrderConfirmationTemplate(cake.customerPhone, cake),
     );
     const ownerMessage = [
-      "✨ NEW ORDER - Sweet Serenity Cakes ✨",
+      "✨ NEW ORDER - Grace Patisserie ✨",
       `Customer: ${cake.customerName}`,
       `Phone: ${cake.customerPhone}`,
+      `Order: Hello Grace Patisserie, I want to order ${orderLines.join("; ")}`,
       `Cake: ${cake.cakeName} - ${cake.category}`,
       `Flavour: ${cake.flavour}`,
       `Size / Servings: ${cake.size}`,
@@ -85,7 +95,7 @@ export const sendOrderNotifications = createServerFn({ method: "POST" })
   });
 
 function requiredOwnerNumber(): string {
-  const ownerNumber = process.env.OWNER_WHATSAPP_NUMBER;
+  const ownerNumber = process.env["OWNER_WHATSAPP_NUMBER"];
   if (!ownerNumber) {
     throw new Error("Missing WhatsApp environment variable: OWNER_WHATSAPP_NUMBER.");
   }

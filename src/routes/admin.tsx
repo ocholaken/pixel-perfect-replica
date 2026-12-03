@@ -6,10 +6,12 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Too
 import { BarChart3, Bell, CheckCircle2, Download, LayoutDashboard, Mail, Menu, MessageSquare, PackageCheck, ShoppingBag, Trash2, Users, X, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { isAdmin } from "../lib/admin";
+import { formatStoredOrderItemName } from "../lib/store";
+import { formatOrderSize } from "../lib/cake-weights";
 
 export const Route = createFileRoute("/admin")({ component: Admin });
 
-      type Order = { id:string; reference?:string; user_id?:string|null; user_email?:string|null; cake_name?:string|null; cake_type?:string|null; quantity?:number|null; price?:number|null; total?:number|null; subtotal?:number|null; status:string; delivery_date?:string|null; order_date?:string|null; delivery_address?:string|null; delivery_location?:string|null; phone?:string|null; customer_id?:string|null; created_at:string; items?:Array<{name:string;quantity:number}>; customers?:{full_name:string;email?:string}|null };
+      type Order = { id:string; reference?:string; user_id?:string|null; user_email?:string|null; cake_name?:string|null; cake_type?:string|null; quantity?:number|null; price?:number|null; total?:number|null; subtotal?:number|null; status:string; delivery_date?:string|null; order_date?:string|null; delivery_address?:string|null; delivery_location?:string|null; phone?:string|null; customer_id?:string|null; created_at:string; items?:Array<{name:string;quantity:number;slug?:string;display_name?:string;topper_name?:string;size?:string;weight_kg?:number|null}>; customers?:{full_name:string;email?:string}|null };
       type Contact = { id:string; name:string; email:string; message:string; type:string; created_at:string; read:boolean };
       type Tab = "Dashboard"|"Orders"|"Messages"|"Reports"|"Users"|"Analytics";
 
@@ -73,8 +75,12 @@ export const Route = createFileRoute("/admin")({ component: Admin });
         }, [authLoading, navigate, reloadKey, user?.email]);
 
         const currency = (value:number) => `KES ${Number(value || 0).toLocaleString()}`;
-        const orderName = (order:Order) => order.cake_name || order.items?.[0]?.name || "Atelier Cake";
-        const orderType = (order:Order) => order.cake_type || order.items?.[0]?.name || "Celebration Cake";
+        const orderName = (order:Order) => order.items?.map(formatStoredOrderItemName).find(Boolean) || order.cake_name || "Atelier Cake";
+        const orderType = (order:Order) => {
+          const item = order.items?.[0];
+          const size = item?.size ? `Size: ${formatOrderSize(item.size, item.weight_kg, true)}` : "";
+          return [order.cake_type, size].filter(Boolean).join(" · ") || item && formatStoredOrderItemName(item) || "Celebration Cake";
+        };
         const orderEmail = (order:Order) => order.user_email || order.customers?.email || "";
         const orderTotal = (order:Order) => Number(order.total ?? order.subtotal ?? Number(order.price || 0) * Number(order.quantity || 1));
         const orderDateValue = (order:Order) => order.delivery_date || order.order_date || "";

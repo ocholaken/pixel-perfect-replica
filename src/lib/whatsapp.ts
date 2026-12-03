@@ -17,6 +17,7 @@ export type CakeOrderNotification = {
   deliveryType: string;
   location: string;
   total: number;
+  items: Array<{ name: string; size: string; price: number; quantity: number }>;
 };
 
 type WhatsAppPayload =

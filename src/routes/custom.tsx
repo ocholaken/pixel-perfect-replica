@@ -2,18 +2,18 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CalendarDays, Clock3, Gift, Loader2, MapPin, Palette, Sparkles } from "lucide-react";
 import { FormEvent, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { CAKE_FLAVOURS } from "../data/flavours";
 import { supabase } from "../lib/supabaseClient";
 
 export const Route = createFileRoute("/custom")({ component: Custom });
 
 const CAKE_TYPES = ["Birthday", "Wedding", "Graduation", "Celebration"];
 const SIZES = [
-  { kg: 0.25, label: "1/4 Kg", servings: "Serves 4-6" },
-  { kg: 0.5, label: "1/2 Kg", servings: "Serves 6-8" },
-  { kg: 1, label: "1 Kg", servings: "Serves 10-12" },
-  { kg: 2, label: "2 Kg", servings: "Serves 18-20" },
-  { kg: 3, label: "3 Kg", servings: "Serves 25-30" },
-  { kg: 5, label: "5 Kg", servings: "Serves 40-45" },
+  
+  { kg: 1, label: "1 Kg", servings: "Serves 15" },
+  { kg: 2, label: "2 Kg", servings: "Serves 30" },
+  { kg: 3, label: "3 Kg", servings: "Serves 45" },
+  { kg: 5, label: "5 Kg", servings: "Serves 75" },
 ];
 type CakeSizeKg = (typeof SIZES)[number]["kg"];
 const SIZE_BASE_PRICES: Record<CakeSizeKg, number> = {
@@ -30,7 +30,6 @@ const getSizeBasePrice = (kg: CakeSizeKg) => {
   return price;
 };
 const TIERS = ["1", "2", "3", "4"];
-const FLAVOURS = ["Vanilla", "Chocolate", "Red velvet", "Caramel"];
 const FROSTINGS = ["Buttercream", "Fondant", "Cream cheese"];
 
 function Custom() {
@@ -135,7 +134,7 @@ function Custom() {
               <div className="mt-7 grid gap-5 sm:grid-cols-3">
                 <Field label="Size"><><select required value={size} onInvalid={(event) => { const message = "Kindly select a cake size in Kg to continue."; event.currentTarget.setCustomValidity(message); setSizeError(message); }} onChange={(event) => { event.currentTarget.setCustomValidity(""); setSize(event.target.value); setSizeError(""); }}><option value="" disabled>Select size in Kg</option>{SIZES.map((item) => <option key={item.kg} value={String(item.kg)}>{item.label} - {item.servings}</option>)}</select>{sizeError && <span className="mt-2 block text-xs font-semibold text-red-700">{sizeError}</span>}</></Field>
                 <Field label="Number of tiers"><select value={tiers} onChange={(event) => setTiers(event.target.value)}>{TIERS.map((item) => <option key={item} value={item}>{item}</option>)}</select></Field>
-                <Field label="Flavour"><select value={flavour} onChange={(event) => setFlavour(event.target.value)}>{FLAVOURS.map((item) => <option key={item}>{item}</option>)}</select></Field>
+                <Field label="Flavour"><select value={flavour} onChange={(event) => setFlavour(event.target.value)}>{CAKE_FLAVOURS.map((item) => <option key={item}>{item}</option>)}</select></Field>
               </div>
 
               <div className="mt-7 grid gap-5 sm:grid-cols-2">

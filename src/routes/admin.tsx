@@ -7,7 +7,7 @@ import { BarChart3, Bell, CheckCircle2, Download, LayoutDashboard, Mail, Menu, M
 import { toast } from "sonner";
 import { isAdmin } from "../lib/admin";
 import { formatStoredOrderItemName } from "../lib/store";
-import { formatOrderSize, formatKgLabel, KG_OPTIONS, readSizePrices, writeSizePrices } from "../lib/cake-weights";
+import { formatOrderSize } from "../lib/cake-weights";
 import { CAKES } from "../data/cakes";
 
 export const Route = createFileRoute("/admin")({ component: Admin });
@@ -174,68 +174,147 @@ export const Route = createFileRoute("/admin")({ component: Admin });
         </div>;
 }
 
+type PricingProduct = { id: string; name: string; slug: string; price: number };
+type ProductRow = { id: string; name: string; slug?: string | null; price: number };
+type PricingSize = { id: string; name: string };
+type SizePricingRow = { id: string; product_id: string; size_id: string; price: number };
+
+function getCatalogSlug(name: string) {
+  const catalogSlug = CAKES.find(
+    (cake) => cake.name.trim().toLowerCase() === name.trim().toLowerCase(),
+  )?.slug;
+  return (
+    catalogSlug ??
+    name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+  );
+}
+
 function CakeSizePricingView() {
+  const [products, setProducts] = useState<PricingProduct[]>([]);
+  const [sizes, setSizes] = useState<PricingSize[]>([]);
   const [prices, setPrices] = useState<Record<string, Record<string, string>>>({});
   const [loadingPrices, setLoadingPrices] = useState(true);
-  const [savingSlug, setSavingSlug] = useState("");
+  const [savingProductId, setSavingProductId] = useState("");
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     let active = true;
-    void supabase.from("products").select("slug,sizes").then(({ data, error: queryError }) => {
+    const loadPrices = async () => {
+      const [productsResult, sizesResult, pricingResult] = await Promise.all([
+        supabase.from("products").select("id,name,slug,price"),
+        supabase.from("sizes").select("id,name"),
+        supabase.from("size_pricing").select("id,product_id,size_id,price"),
+      ]);
       if (!active) return;
-      if (queryError) {
-        setLoadError(queryError.message);
-        setLoadingPrices(false);
-        return;
+      if (sizesResult.error) throw new Error(sizesResult.error.message);
+      if (pricingResult.error) throw new Error(pricingResult.error.message);
+
+      let productRows: ProductRow[];
+      if (productsResult.error) {
+        const missingSlug =
+          /\bslug\b/i.test(productsResult.error.message) &&
+          /(does not exist|not found|schema cache)/i.test(productsResult.error.message);
+        if (!missingSlug) throw new Error(productsResult.error.message);
+
+        const fallbackResult = await supabase.from("products").select("id,name,price");
+        if (fallbackResult.error) throw new Error(fallbackResult.error.message);
+        productRows = ((fallbackResult.data ?? []) as Omit<ProductRow, "slug">[]).map(
+          (product) => ({ ...product, slug: null }),
+        );
+      } else {
+        productRows = (productsResult.data ?? []) as ProductRow[];
       }
-      const current = new Map((data ?? []).map((product) => [product.slug, readSizePrices(product.sizes)]));
-      setPrices(Object.fromEntries(CAKES.map((cake) => [
-        cake.slug,
-        Object.fromEntries(Object.entries(current.get(cake.slug) ?? {}).map(([kg, price]) => [kg, String(price)])),
-      ])));
+
+      if (!active) return;
+      const loadedProducts = productRows.map((product) => ({
+        id: product.id,
+        name: product.name,
+        slug: product.slug?.trim() || getCatalogSlug(product.name),
+        price: product.price,
+      }));
+      const loadedSizes = (sizesResult.data ?? []) as PricingSize[];
+      const loadedPrices: Record<string, Record<string, string>> = {};
+      for (const row of (pricingResult.data ?? []) as SizePricingRow[]) {
+        loadedPrices[row.product_id] ??= {};
+        loadedPrices[row.product_id][row.size_id] = String(row.price);
+      }
+
+      setProducts(loadedProducts);
+      setSizes(loadedSizes);
+      setPrices(loadedPrices);
+      setLoadingPrices(false);
+    };
+
+    void loadPrices().catch((loadError: unknown) => {
+      if (!active) return;
+      console.error("[Admin] Cake size pricing load failed.", loadError);
+      setLoadError(
+        loadError instanceof Error ? loadError.message : "Cake size pricing could not be loaded.",
+      );
       setLoadingPrices(false);
     });
     return () => { active = false; };
   }, []);
 
-  const savePrices = async (slug: string) => {
-    const cake = CAKES.find((item) => item.slug === slug);
-    if (!cake) return;
-    setSavingSlug(slug);
-    const configuredPrices = Object.fromEntries(
-      Object.entries(prices[slug] ?? {})
-        .filter(([, value]) => value.trim() !== "" && Number.isFinite(Number(value)) && Number(value) >= 0)
-        .map(([kg, value]) => [kg, Number(value)]),
-    );
-    const { data: current, error: readError } = await supabase
-      .from("products")
-      .select("sizes")
-      .eq("slug", cake.slug)
-      .maybeSingle();
-    if (readError) {
-      toast.error("Size prices could not be loaded.");
-      setSavingSlug("");
+  const savePrices = async (product: PricingProduct) => {
+    const invalidPrice = sizes.some((size) => {
+      const value = prices[product.id]?.[size.id]?.trim() ?? "";
+      return value !== "" && (!Number.isFinite(Number(value)) || Number(value) < 0);
+    });
+    if (invalidPrice) {
+      toast.error("Enter a valid price of zero or more.");
       return;
     }
-    const { error: saveError } = await supabase.from("products").upsert({
-      slug: cake.slug,
-      name: cake.name,
-      category: cake.category,
-      price: cake.price,
-      image: cake.image_url,
-      image_url: cake.image_url,
-      description: cake.description,
-      flavours: cake.flavours,
-      sizes: writeSizePrices(current?.sizes, configuredPrices),
-    }, { onConflict: "slug" });
-    if (saveError) {
-      toast.error("Size prices could not be saved.");
-      console.error("[Admin] Cake size pricing save failed.", saveError);
-    } else {
-      toast.success(`${cake.name} size prices saved.`);
+
+    setSavingProductId(product.id);
+    const pricesToUpsert: Array<{ product_id: string; size_id: string; price: number }> = [];
+    const sizeIdsToDelete: string[] = [];
+    for (const size of sizes) {
+      const value = prices[product.id]?.[size.id]?.trim() ?? "";
+      if (value === "") {
+        sizeIdsToDelete.push(size.id);
+        continue;
+      }
+
+      pricesToUpsert.push({
+        product_id: product.id,
+        size_id: size.id,
+        price: Number(value),
+      });
     }
-    setSavingSlug("");
+
+    if (pricesToUpsert.length > 0) {
+      const { error } = await supabase
+        .from("size_pricing")
+        .upsert(pricesToUpsert, { onConflict: "product_id,size_id" });
+      if (error) {
+        console.error("[Admin] Cake size pricing save failed.", error);
+        toast.error(`Could not save size prices for ${product.name}. Please try again.`);
+        setSavingProductId("");
+        return;
+      }
+    }
+
+    if (sizeIdsToDelete.length > 0) {
+      const { error } = await supabase
+        .from("size_pricing")
+        .delete()
+        .eq("product_id", product.id)
+        .in("size_id", sizeIdsToDelete);
+      if (error) {
+        console.error("[Admin] Blank cake size prices could not be removed.", error);
+        toast.error(`Prices for ${product.name} were saved, but blank prices could not be removed.`);
+        setSavingProductId("");
+        return;
+      }
+    }
+
+    toast.success(`${product.name} size prices saved.`);
+    setSavingProductId("");
   };
 
   if (loadingPrices) return <p className="rounded-[24px] border border-[#e8d5b5] bg-white p-6 text-sm text-black/50">Loading cake size prices...</p>;
@@ -244,35 +323,80 @@ function CakeSizePricingView() {
   return (
     <section className="rounded-[24px] border border-[#e8d5b5] bg-white p-4 shadow-[0_20px_60px_rgba(201,168,106,.12)] sm:p-6">
       <h2 className="font-serif text-2xl">Cake Size Pricing</h2>
-      <p className="mt-1 text-sm text-black/50">Set optional prices per cake size. Blank prices use the cake&apos;s base price multiplied by Kg.</p>
+      <p className="mt-1 text-sm text-black/50">Set a price for each product and size. Leave a price blank to remove it.</p>
       <div className="mt-6 grid gap-4">
-        {CAKES.map((cake) => (
-          <article key={cake.slug} className="rounded-[18px] border border-[#e8d5b5] bg-[#fefaf3] p-4">
+        {products.map((product) => (
+          <article key={product.id} className="rounded-[18px] border border-[#e8d5b5] bg-[#fefaf3] p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div><h3 className="font-semibold">{cake.name}</h3><p className="text-xs text-black/50">Base price: KSh {cake.price.toLocaleString("en-KE")} per Kg</p></div>
-              <button type="button" disabled={savingSlug === cake.slug} onClick={() => void savePrices(cake.slug)} className="rounded-full bg-[#c9a86a] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{savingSlug === cake.slug ? "Saving..." : "Save prices"}</button>
+              <div>
+                <h3 className="font-semibold">{product.name}</h3>
+                <p className="text-xs text-black/50">Slug: {product.slug}</p>
+                <p className="text-xs text-black/50">Base price: KSh {product.price.toLocaleString("en-KE")}</p>
+              </div>
+              <button
+                type="button"
+                disabled={savingProductId === product.id}
+                onClick={() => void savePrices(product)}
+                className="rounded-full bg-[#c9a86a] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {savingProductId === product.id ? "Saving..." : "Save prices"}
+              </button>
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {KG_OPTIONS.map((kg) => (
-                <label key={kg} className="text-xs font-semibold">
-                  {formatKgLabel(kg)}
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={prices[cake.slug]?.[String(kg)] ?? ""}
-                    onChange={(event) => setPrices((current) => ({
-                      ...current,
-                      [cake.slug]: { ...current[cake.slug], [String(kg)]: event.target.value },
-                    }))}
-                    className="mt-1 w-full rounded-lg border border-[#e8d5b5] bg-white px-3 py-2 text-sm"
-                    placeholder="Default"
-                  />
-                </label>
-              ))}
+            <div className="mt-4 overflow-x-auto rounded-xl border border-[#e8d5b5] bg-white">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead className="bg-[#f7f1e8] text-xs uppercase tracking-wide text-black/60">
+                  <tr>
+                    <th className="px-3 py-3">Product</th>
+                    <th className="px-3 py-3">Slug</th>
+                    <th className="px-3 py-3">Size</th>
+                    <th className="px-3 py-3">Price (KES)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sizes.map((size) => (
+                    <tr key={size.id} className="border-t border-[#e8d5b5]">
+                      <td className="px-3 py-3">{product.name}</td>
+                      <td className="px-3 py-3 text-xs text-black/60">{product.slug}</td>
+                      <td className="px-3 py-3">{size.name}</td>
+                      <td className="px-3 py-3">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={prices[product.id]?.[size.id] ?? ""}
+                          onChange={(event) =>
+                            setPrices((current) => ({
+                              ...current,
+                              [product.id]: {
+                                ...current[product.id],
+                                [size.id]: event.target.value,
+                              },
+                            }))
+                          }
+                          className="w-full rounded-lg border border-[#e8d5b5] bg-white px-3 py-2 text-sm"
+                          placeholder="Enter price"
+                          aria-label={`${product.name} ${size.name} price`}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                  {sizes.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="px-3 py-6 text-center text-sm text-black/50">
+                        No sizes found.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </article>
         ))}
+        {products.length === 0 && (
+          <p className="rounded-xl border border-[#e8d5b5] bg-[#fefaf3] p-6 text-center text-sm text-black/50">
+            No products found.
+          </p>
+        )}
       </div>
     </section>
   );

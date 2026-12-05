@@ -4,6 +4,7 @@ import { motion, useScroll, useTransform, type Variants } from "framer-motion";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CAKES } from "../data/cakes";
+import { PREMIUM_FLAVOURS, STANDARD_FLAVOURS } from "../data/flavours";
 import {
   getCakePricing,
   KG_OPTIONS,
@@ -39,6 +40,13 @@ function ShopErrorComponent({ reset }: ErrorComponentProps) {
 }
 
 const filters = ["All", "Signature", "Fruita & Fresh", "Luxury", "Classic"] as const;
+const filterLabels: Record<(typeof filters)[number], string> = {
+  All: "All cakes",
+  Signature: "Special cakes",
+  "Fruita & Fresh": "Fruit cakes",
+  Luxury: "Fancy cakes",
+  Classic: "Classic cakes",
+};
 const gridVariants: Variants = {
   hidden: {},
   visible: {
@@ -65,6 +73,7 @@ function Shop() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<(typeof filters)[number]>("All");
   const [selected, setSelected] = useState<(typeof CAKES)[number] | null>(null);
+  const [selectedFlavour, setSelectedFlavour] = useState(STANDARD_FLAVOURS[0]);
   const [quantity, setQuantity] = useState(1);
   const [selectedKg, setSelectedKg] = useState<number | undefined>();
   const [customKg, setCustomKg] = useState("");
@@ -84,7 +93,12 @@ function Shop() {
     [filter, search, searching],
   );
 
-  const addCake = (cake: (typeof CAKES)[number], amount = 1, kg = 1) => {
+  const addCake = (
+    cake: (typeof CAKES)[number],
+    amount = 1,
+    kg = 1,
+    flavour = cake.flavours[0] ?? STANDARD_FLAVOURS[0],
+  ) => {
     const sizePrices = products.find((product) => product.slug === cake.slug)?.sizePrices;
     const pricing = getCakePricing(cake.slug, cake.price, kg, sizePrices);
     add({
@@ -92,7 +106,7 @@ function Shop() {
       name: cake.name,
       image: cake.image_url,
       ...pricing,
-      flavour: cake.flavours[0] ?? "Atelier selection",
+      flavour,
       quantity: amount,
     });
     toast.success(`${cake.name} added to your cart`);
@@ -100,6 +114,7 @@ function Shop() {
 
   const openCake = (cake: (typeof CAKES)[number]) => {
     setQuantity(1);
+    setSelectedFlavour(cake.flavours[0] ?? STANDARD_FLAVOURS[0]);
     setSelectedKg(undefined);
     setCustomKg("");
     setCustomKgSelected(false);
@@ -141,14 +156,14 @@ function Shop() {
             </p>
             <h1 className="mt-4 font-serif text-5xl text-[#2B2118] md:text-6xl">Shop Cakes</h1>
             <p className="mt-4 text-[#756858]">
-              Exceptional cakes, handcrafted for life&apos;s finest celebrations.
+              Choose a cake for a birthday, wedding, or any special day.
             </p>
             <label className="mx-auto mt-8 flex max-w-2xl items-center gap-3 rounded-full border border-[#D9C39A] bg-white px-5 py-4 shadow-[0_12px_35px_rgba(92,67,35,.08)]">
               <Search size={20} className="text-[#C9A86A]" />
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search the collection..."
+                placeholder="Search for a cake..."
                 className="w-full bg-transparent outline-none"
               />
             </label>
@@ -161,16 +176,16 @@ function Shop() {
               key={item}
               type="button"
               onClick={() => setFilter(item)}
-              className={`rounded-full border px-5 py-2 text-xs font-bold transition ${filter === item ? "border-[#2B2118] bg-[#2B2118] text-white" : "border-[#E3D2AE] bg-white text-[#756858] hover:border-[#C9A86A]"}`}
+              className={`min-h-11 rounded-full border px-5 py-2 text-sm font-bold transition ${filter === item ? "border-[#2B2118] bg-[#2B2118] text-white" : "border-[#E3D2AE] bg-white text-[#756858] hover:border-[#C9A86A]"}`}
             >
-              {item}
+              {filterLabels[item]}
             </button>
           ))}
         </div>
 
         {shown.length === 0 ? (
           <div className="mt-16 rounded-[28px] border border-[#E5D7BB] bg-white px-6 py-16 text-center shadow-sm">
-            <p className="font-serif text-3xl">No cakes found for &apos;{search}&apos;</p>
+            <p className="font-serif text-3xl">No cakes match &apos;{search}&apos;.</p>
             <button
               type="button"
               onClick={() => {
@@ -245,16 +260,46 @@ function Shop() {
                 </p>
                 <h2 className="mt-2 font-serif text-4xl">{selected.name}</h2>
                 <p className="mt-4 leading-7 text-[#756858]">{selected.description}</p>
-                <div className="mt-5 flex flex-wrap gap-2 text-xs">
-                  {selected.flavours.map((flavour) => (
-                    <span
-                      key={flavour}
-                      className="rounded-full bg-[#FFF8F0] px-3 py-1.5 text-[#756858]"
-                    >
-                      {flavour}
-                    </span>
-                  ))}
-                </div>
+                <label htmlFor="shop-cake-flavour" className="mt-5 block text-sm font-bold">
+                  Choose a flavour
+                </label>
+                <select
+                  id="shop-cake-flavour"
+                  value={selectedFlavour}
+                  onChange={(event) => setSelectedFlavour(event.target.value)}
+                  className="mt-2 w-full rounded-xl border border-[#D9C39A] bg-white px-4 py-3 text-sm"
+                >
+                  {selected.flavours.length > 0 ? (
+                    <optgroup label="Available flavours">
+                      {selected.flavours.map((flavour) => (
+                        <option key={flavour} value={flavour}>
+                          {flavour}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : (
+                    <>
+                      <optgroup label="Standard flavours">
+                        {STANDARD_FLAVOURS.map((flavour) => (
+                          <option key={flavour} value={flavour}>
+                            {flavour}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Premium flavours">
+                        {PREMIUM_FLAVOURS.map((flavour) => (
+                          <option key={flavour} value={flavour}>
+                            {flavour}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </>
+                  )}
+                </select>
+                <p className="mt-2 text-xs leading-5 text-[#756858]">
+                  The price shown is for this cake and size. We’ll confirm any flavour price
+                  difference before baking.
+                </p>
                 <dl className="mt-5 grid gap-2 text-sm">
                   <div className="flex justify-between gap-4">
                     <dt className="font-bold">Sweetness</dt>
@@ -349,7 +394,7 @@ function Shop() {
                   <button
                     type="button"
                     disabled={effectiveKg === undefined}
-                    onClick={() => addCake(selected, quantity, effectiveKg ?? 1)}
+                    onClick={() => addCake(selected, quantity, effectiveKg ?? 1, selectedFlavour)}
                     className="flex items-center justify-center gap-2 rounded-full bg-[#2B2118] px-5 py-3 text-sm font-bold text-white disabled:opacity-50"
                   >
                     <ShoppingBag size={18} />
@@ -362,7 +407,7 @@ function Shop() {
                         event.preventDefault();
                         return;
                       }
-                      addCake(selected, quantity, effectiveKg);
+                      addCake(selected, quantity, effectiveKg, selectedFlavour);
                     }}
                     className={`rounded-full bg-[#C9A86A] px-5 py-3 text-center text-sm font-bold text-white ${effectiveKg === undefined ? "pointer-events-none opacity-50" : ""}`}
                   >

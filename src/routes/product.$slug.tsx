@@ -8,15 +8,15 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   getCakePricing,
-  KG_OPTIONS,
   formatKgDecimal,
   formatKgFraction,
   formatKgLabel,
-  kgPriceBreakdown,
   parseCustomKg,
 } from "../lib/cake-weights";
 import { FALLBACK_CAKE_IMAGE, getSafeCakeImage, useCart, useProducts } from "../lib/store";
 import { CAKES } from "../data/cakes";
+import { PREMIUM_FLAVOURS, STANDARD_FLAVOURS } from "../data/flavours";
+import { supabase } from "../lib/supabase";
 
 export const Route = createFileRoute("/product/$slug")({
   component: ProductPage,
@@ -32,6 +32,28 @@ function ProductErrorComponent({ reset }: ErrorComponentProps) {
       </button>
     </section>
   );
+}
+
+function parseSizeKg(name: string): number | undefined {
+  const match = name
+    .trim()
+    .match(/^(\d+(?:\.\d+)?|\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+)\s*(?:kg|kilograms?)?$/i);
+  if (!match) return undefined;
+  const value = match[1].trim();
+  const fraction = value.match(/^(\d+)(?:\s+(\d+))?\s*\/\s*(\d+)$/);
+  let kg: number;
+  if (fraction) {
+    const denominator = Number(fraction[3]);
+    if (denominator === 0) return undefined;
+    const numerator =
+      fraction[2] === undefined
+        ? Number(fraction[1])
+        : Number(fraction[1]) * denominator + Number(fraction[2]);
+    kg = numerator / denominator;
+  } else {
+    kg = Number(value);
+  }
+  return Number.isFinite(kg) && kg > 0 ? kg : undefined;
 }
 
 function ProductPage() {
@@ -58,11 +80,95 @@ function ProductPage() {
   const [selectedKg, setSelectedKg] = useState<number | undefined>();
   const [customKg, setCustomKg] = useState("");
   const [customKgSelected, setCustomKgSelected] = useState(false);
+  const [sizePrices, setSizePrices] = useState<Record<string, number>>({});
+  const [pricingLoading, setPricingLoading] = useState(true);
+  const [pricingError, setPricingError] = useState("");
   const { add } = useCart();
 
   useEffect(() => {
+    let active = true;
+    const productId = databaseProduct?.id;
+
+    if (!productId) {
+      setSizePrices({});
+      setPricingLoading(false);
+      setPricingError("");
+      return () => {
+        active = false;
+      };
+    }
+
+    setSizePrices({});
+    setPricingLoading(true);
+    setPricingError("");
+    const loadSizePrices = async () => {
+      const [sizesResult, pricingResult] = await Promise.all([
+        supabase.from("sizes").select("id,name"),
+        supabase.from("size_pricing").select("size_id,price").eq("product_id", productId),
+      ]);
+      if (sizesResult.error) throw new Error(sizesResult.error.message);
+      if (pricingResult.error) throw new Error(pricingResult.error.message);
+
+      const sizeNames = new Map(
+        ((sizesResult.data ?? []) as Array<{ id: string; name: string }>).map((size) => [
+          size.id,
+          size.name,
+        ]),
+      );
+      const nextPrices: Record<string, number> = {};
+      for (const row of (pricingResult.data ?? []) as Array<{
+        size_id: string;
+        price: number;
+      }>) {
+        const kg = parseSizeKg(sizeNames.get(row.size_id) ?? "");
+        const price = Number(row.price);
+        if (kg !== undefined && Number.isFinite(price) && price >= 0) {
+          nextPrices[String(kg)] = price;
+        }
+      }
+
+      if (!active) return;
+      setSizePrices(nextPrices);
+      setPricingError("");
+      setPricingLoading(false);
+    };
+
+    const refreshSizePrices = () => {
+      void loadSizePrices().catch((error: unknown) => {
+        if (!active) return;
+        console.error("[Product] Size prices could not be loaded.", error);
+        setSizePrices({});
+        setPricingError("Size prices could not be loaded. Please try again later.");
+        setPricingLoading(false);
+      });
+    };
+    refreshSizePrices();
+
+    const channel = supabase
+      .channel(`product-size-pricing-${productId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "size_pricing",
+          filter: `product_id=eq.${productId}`,
+        },
+        refreshSizePrices,
+      )
+      .subscribe();
+    window.addEventListener("focus", refreshSizePrices);
+
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshSizePrices);
+      void supabase.removeChannel(channel);
+    };
+  }, [databaseProduct?.id]);
+
+  useEffect(() => {
     if (product) {
-      setFlavour(product.flavours[0] ?? "");
+      setFlavour(product.flavours[0] ?? STANDARD_FLAVOURS[0]);
       setSelectedKg(undefined);
       setCustomKg("");
       setCustomKgSelected(false);
@@ -85,12 +191,21 @@ function ProductPage() {
       </section>
     );
 
+  const flavourGroups =
+    product.flavours.length > 0
+      ? [{ label: "Available flavours", flavours: product.flavours }]
+      : [
+          { label: "Standard flavours", flavours: STANDARD_FLAVOURS },
+          { label: "Premium flavours", flavours: PREMIUM_FLAVOURS },
+        ];
+  const availableFlavours = flavourGroups.flatMap((group) => group.flavours);
+  const availableKgSizes = Object.keys(sizePrices)
+    .map(Number)
+    .filter((kg) => Number.isFinite(kg) && kg > 0)
+    .sort((left, right) => left - right);
   const customWeight = customKgSelected ? parseCustomKg(customKg) : undefined;
   const effectiveKg = customKgSelected ? customWeight : selectedKg;
-  const selectedPrice =
-    effectiveKg === undefined
-      ? undefined
-      : getCakePricing(product.slug, Number(product.price), effectiveKg, product.sizePrices).price;
+  const selectedPrice = effectiveKg === undefined ? undefined : sizePrices[String(effectiveKg)];
 
   return (
     <section className="section">
@@ -112,24 +227,24 @@ function ProductPage() {
           <h1>{product.name}</h1>
           <div className="price" style={{ fontSize: 24 }}>
             {selectedPrice === undefined
-              ? "Please select a cake size to continue."
+              ? pricingLoading
+                ? "Loading size prices..."
+                : pricingError || "Choose a size to see the price."
               : `KES ${selectedPrice.toLocaleString()}`}
           </div>
           <p>{product.description}</p>
           <div className="option-grid">
             <div className="col-span-full">
-              <label>Select Size</label>
+              <label>Choose a size</label>
               <p className="mt-2 text-sm text-[#756858]">
                 {effectiveKg === undefined
-                  ? "Please select a cake size to continue."
-                  : selectedPrice ===
-                      getCakePricing(product.slug, Number(product.price), effectiveKg).price
-                    ? kgPriceBreakdown(Number(product.price), effectiveKg)
-                    : `Size price KSh ${(selectedPrice ?? 0).toLocaleString("en-KE")}`}{" "}
-                × {quantity} = KSh {((selectedPrice ?? 0) * quantity).toLocaleString("en-KE")}
+                  ? pricingError || "Choose a size to see the price."
+                  : selectedPrice === undefined
+                    ? "No price is set for this size."
+                    : `Size price KSh ${selectedPrice.toLocaleString("en-KE")} × ${quantity} = KSh ${(selectedPrice * quantity).toLocaleString("en-KE")}`}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {KG_OPTIONS.map((kg) => (
+                {availableKgSizes.map((kg) => (
                   <button
                     key={kg}
                     type="button"
@@ -143,6 +258,11 @@ function ProductPage() {
                     <small className="ml-1 text-[10px]">({formatKgDecimal(kg)} Kg)</small>
                   </button>
                 ))}
+                {!pricingLoading && availableKgSizes.length === 0 && (
+                  <p className="text-sm text-[#756858]">
+                    {pricingError || "No size prices are available for this cake."}
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -156,7 +276,7 @@ function ProductPage() {
               </div>
               {customKgSelected && (
                 <label className="mt-4 block text-sm font-semibold">
-                  Custom Kg
+                  Custom size (kg)
                   <input
                     type="number"
                     min="0.25"
@@ -175,12 +295,26 @@ function ProductPage() {
               )}
             </div>
             <div>
-              <label>Flavour</label>
-              <select value={flavour} onChange={(event) => setFlavour(event.target.value)}>
-                {product.flavours.map((item) => (
-                  <option key={item}>{item}</option>
+              <label htmlFor="cake-flavour">Choose a flavour</label>
+              <select
+                id="cake-flavour"
+                value={flavour}
+                onChange={(event) => setFlavour(event.target.value)}
+              >
+                {flavourGroups.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.flavours.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
+              <p className="mt-2 text-xs leading-5 text-[#756858]">
+                The price shown is for this cake and size. We’ll confirm any flavour price difference
+                before baking.
+              </p>
             </div>
             <div>
               <label>Quantity</label>
@@ -196,45 +330,48 @@ function ProductPage() {
             <button
               type="button"
               className="btn btn-primary"
-              disabled={effectiveKg === undefined}
+              disabled={effectiveKg === undefined || selectedPrice === undefined}
               onClick={() => {
+                if (effectiveKg === undefined || selectedPrice === undefined) return;
                 const pricing = getCakePricing(
                   product.slug,
-                  Number(product.price),
-                  effectiveKg ?? 1,
-                  product.sizePrices,
+                  selectedPrice,
+                  effectiveKg,
+                  sizePrices,
                 );
                 add({
                   slug: product.slug,
                   name: product.name,
                   image: product.image,
                   ...pricing,
-                  flavour: flavour || product.flavours[0] || "Signature selection",
+                  flavour: flavour || availableFlavours[0],
                   quantity,
                 });
                 toast.success(`${product.name} added to your cart`);
               }}
             >
-              Add to Cart — KES {((selectedPrice ?? 0) * quantity).toLocaleString()}
+              {selectedPrice === undefined
+                ? "Add to Cart"
+                : `Add to Cart — KES ${(selectedPrice * quantity).toLocaleString()}`}
             </button>
             <button
               type="button"
-              disabled={effectiveKg === undefined}
+              disabled={effectiveKg === undefined || selectedPrice === undefined}
               className="btn btn-primary"
               onClick={() => {
-                if (effectiveKg === undefined) return;
+                if (effectiveKg === undefined || selectedPrice === undefined) return;
                 const pricing = getCakePricing(
                   product.slug,
-                  Number(product.price),
+                  selectedPrice,
                   effectiveKg,
-                  product.sizePrices,
+                  sizePrices,
                 );
                 add({
                   slug: product.slug,
                   name: product.name,
                   image: product.image,
                   ...pricing,
-                  flavour: flavour || product.flavours[0] || "Signature selection",
+                  flavour: flavour || availableFlavours[0],
                   quantity,
                 });
                 void navigate({ to: "/cart" });

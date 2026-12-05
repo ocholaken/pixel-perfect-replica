@@ -1,16 +1,37 @@
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CAKES } from "../data/cakes";
 import { TypewriterHero } from "../components/TypewriterHero";
 
 export const Route = createFileRoute("/")({ component: Home });
+
+const TESTIMONIALS = [
+  {
+    name: "Achieng O.",
+    quote:
+      "The cake was beautifully made, and ordering for our celebration felt easy from start to finish.",
+  },
+  {
+    name: "Wanjala M.",
+    quote:
+      "Every detail looked thoughtful. Our cake became one of the highlights of the celebration.",
+  },
+  {
+    name: "Odhiambo P.",
+    quote:
+      "From the first conversation to collection, the service felt warm, professional, and dependable.",
+  },
+];
 
 function Home() {
   const [start, setStart] = useState(0);
   const [fade, setFade] = useState(false);
   const transitionTimer = useRef<number | null>(null);
   const [direction, setDirection] = useState(1);
+  const [testimonialIndex, setTestimonialIndex] = useState(0);
+  const reduceMotion = useReducedMotion();
   const locationHash = useRouterState({ select: (state) => state.location.hash });
 
   useEffect(() => {
@@ -54,7 +75,7 @@ function Home() {
         <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(43,33,24,.96)_0%,rgba(43,33,24,.78)_48%,rgba(43,33,24,.22)_100%),url('https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=1600')] bg-cover bg-[center_35%] sm:bg-center" />
         <div className="relative mx-auto flex min-h-[620px] max-w-[1200px] items-center px-5 py-16 sm:min-h-[680px] sm:px-8 lg:px-6 lg:py-20">
           <div className="max-w-2xl text-white">
-            <p className="text-xs font-bold tracking-[0.38em] text-[#D8B875]">SWEET SERENITY • YALA, SIAYA COUNTY, KENYA</p>
+            <p className="text-xs font-bold tracking-[0.38em] text-[#D8B875]">SWEET SERENITY • GEM, SIAYA COUNTY, KENYA</p>
             <TypewriterHero />
             <p className="mt-6 max-w-xl text-lg leading-8 text-white/75">Handcrafted with artistry, made fresh, and finished to make every moment unforgettable.</p>
             <div className="mt-9 flex flex-wrap gap-4"><Link to="/shop" className="rounded-full bg-[#C9A86A] px-7 py-4 text-xs font-bold tracking-[0.16em] text-[#2B2118]">Shop the Collection</Link><Link to="/custom" className="rounded-full border border-white/50 px-7 py-4 text-xs font-bold tracking-[0.16em] text-white">Create Bespoke Cake</Link></div>
@@ -64,7 +85,7 @@ function Home() {
 
       <section className="mx-auto max-w-[1200px] px-4 py-20">
         <div className="flex items-end justify-between gap-5">
-          <div><p className="text-[11px] font-bold tracking-[0.32em] text-[#C9A86A]">ATELIER FAVOURITES</p><h2 className="mt-3 font-serif text-4xl md:text-5xl">Featured Cakes</h2><p className="mt-3 text-[#756858]">Handcrafted daily at Sweet Serenity, Yala, Siaya County, Kenya</p></div>
+          <div><p className="text-[11px] font-bold tracking-[0.32em] text-[#C9A86A]">ATELIER FAVOURITES</p><h2 className="mt-3 font-serif text-4xl md:text-5xl">Featured Cakes</h2><p className="mt-3 text-[#756858]">Handcrafted daily at Sweet Serenity, GEM, Siaya County, Kenya</p></div>
           <div className="hidden gap-2 sm:flex"><button type="button" aria-label="Previous cakes" onClick={() => move(-3)} className="rounded-full border border-[#D9C39A] bg-white p-3"><ChevronLeft /></button><button type="button" aria-label="Next cakes" onClick={() => move(3)} className="rounded-full border border-[#D9C39A] bg-white p-3"><ChevronRight /></button></div>
         </div>
         <div className={`mt-9 grid gap-7 will-change-transform transition-[opacity,transform] duration-[850ms] ease-[cubic-bezier(.22,.61,.36,1)] md:grid-cols-3 ${fade ? direction > 0 ? "-translate-x-3 scale-[0.992] opacity-0" : "translate-x-3 scale-[0.992] opacity-0" : "translate-x-0 scale-100 opacity-100"}`}>
@@ -78,11 +99,101 @@ function Home() {
         <div className="mt-7 flex justify-center gap-2">{[0, 1, 2, 3].map((page) => <button key={page} aria-label={`Show cake collection ${page + 1}`} type="button" onClick={() => showPage(page)} className={`h-2 rounded-full transition-all duration-500 ${Math.floor(start / 3) === page ? "w-8 bg-[#C9A86A]" : "w-2 bg-[#D9C39A]"}`} />)}</div>
       </section>
 
-      <section id="about" className="scroll-mt-28 bg-white py-20"><div className="mx-auto max-w-[1200px] px-4"><div className="mb-12 text-center"><p className="text-[11px] font-bold tracking-[0.32em] text-[#C9A86A]">ABOUT SWEET SERENITY</p><h2 className="mt-3 font-serif text-4xl md:text-5xl">Baked with Heart, Served with Elegance</h2><p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-[#756858] md:text-base">From our Yala atelier, Sweet Serenity creates beautifully handcrafted cakes for weddings, birthdays and every celebration worth remembering.</p></div><div className="grid gap-6 md:grid-cols-3">{[
+      <section id="about" className="scroll-mt-28 bg-white py-20"><div className="mx-auto max-w-[1200px] px-4"><div className="mb-12 text-center"><p className="text-[11px] font-bold tracking-[0.32em] text-[#C9A86A]">ABOUT SWEET SERENITY</p><h2 className="mt-3 font-serif text-4xl md:text-5xl">Baked with Heart, Served with Elegance</h2><p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-[#756858] md:text-base">Sweet Serenity creates beautifully handcrafted cakes for weddings, birthdays and every celebration worth remembering.</p></div><div className="grid gap-6 md:grid-cols-3">{[
         ["Freshly Created", "Every cake is prepared fresh for its celebration."],
         ["Atelier Craft", "Refined finishes, considered details and timeless presentation."],
         ["Personal Service", "Attentive guidance from your first idea to collection."],
       ].map(([title, text]) => <div key={title} className="rounded-[22px] border border-[#E5D7BB] bg-[#FFFDF9] p-7"><Sparkles className="text-[#C9A86A]" /><h3 className="mt-4 font-serif text-2xl">{title}</h3><p className="mt-2 text-sm leading-6 text-[#756858]">{text}</p></div>)}</div></div></section>
+
+      <section id="testimonials" className="relative scroll-mt-28 overflow-hidden bg-[#2B2118] px-4 py-24 text-white">
+        <motion.div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full border border-[#C9A86A]/30"
+          animate={reduceMotion ? undefined : { rotate: 360 }}
+          transition={{ duration: 36, repeat: Infinity, ease: "linear" }}
+        />
+        <motion.div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-36 -left-24 h-96 w-96 rounded-full border border-[#C9A86A]/20"
+          animate={reduceMotion ? undefined : { rotate: -360 }}
+          transition={{ duration: 48, repeat: Infinity, ease: "linear" }}
+        />
+        <div className="relative mx-auto max-w-[1000px]">
+          <div className="text-center">
+            <p className="text-[11px] font-bold tracking-[0.32em] text-[#D8B875]">KIND WORDS, SWEET MOMENTS</p>
+            <h2 className="mt-3 font-serif text-4xl md:text-5xl">A little love from our community</h2>
+            <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-white/70">
+              Thoughtful details and handcrafted cakes for celebrations worth remembering.
+            </p>
+            <p className="mt-4 inline-flex rounded-full border border-[#D8B875]/40 bg-white/5 px-4 py-2 text-xs text-[#F4E5C5]">
+              Sample testimonials — replace with verified customer reviews before publishing.
+            </p>
+          </div>
+
+          <div className="mx-auto mt-12 max-w-3xl">
+            <div className="relative min-h-[300px] overflow-hidden rounded-[30px] border border-[#D8B875]/35 bg-[#FFF9F0] p-7 text-[#2B2118] shadow-[0_30px_90px_rgba(0,0,0,.28)] sm:min-h-[280px] sm:p-12">
+              <motion.div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#D8B875]/20 blur-2xl"
+                animate={reduceMotion ? undefined : { scale: [1, 1.25, 1], opacity: [0.5, 0.9, 0.5] }}
+                transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+              />
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.article
+                  key={testimonialIndex}
+                  initial={reduceMotion ? false : { opacity: 0, y: 32, rotateX: -12, scale: 0.94 }}
+                  animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
+                  exit={reduceMotion ? undefined : { opacity: 0, y: -24, rotateX: 10, scale: 0.97 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.65, ease: [0.22, 0.61, 0.36, 1] }}
+                  className="relative flex min-h-[245px] flex-col items-center justify-center text-center sm:min-h-[180px]"
+                >
+                  <span className="font-serif text-6xl leading-none text-[#C9A86A]" aria-hidden="true">“</span>
+                  <blockquote className="mt-2 max-w-2xl font-serif text-2xl leading-relaxed sm:text-3xl">
+                    {TESTIMONIALS[testimonialIndex]?.quote}
+                  </blockquote>
+                  <p className="mt-6 text-sm font-bold tracking-wide text-[#8A642F]">
+                    {TESTIMONIALS[testimonialIndex]?.name}
+                  </p>
+                  <p className="mt-1 text-[10px] font-semibold tracking-[0.22em] text-[#9A8060]">
+                    SAMPLE CUSTOMER
+                  </p>
+                </motion.article>
+              </AnimatePresence>
+            </div>
+
+            <div className="mt-7 flex items-center justify-center gap-5">
+              <button
+                type="button"
+                aria-label="Previous testimonial"
+                onClick={() => setTestimonialIndex((index) => (index + TESTIMONIALS.length - 1) % TESTIMONIALS.length)}
+                className="rounded-full border border-white/25 p-3 text-white transition-colors hover:border-[#D8B875] hover:text-[#D8B875]"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <div className="flex items-center gap-2" aria-label="Choose testimonial">
+                {TESTIMONIALS.map((testimonial, index) => (
+                  <button
+                    key={testimonial.name}
+                    type="button"
+                    aria-label={`Show testimonial ${index + 1}`}
+                    aria-current={testimonialIndex === index ? "true" : undefined}
+                    onClick={() => setTestimonialIndex(index)}
+                    className={`h-2.5 rounded-full transition-all duration-500 ${testimonialIndex === index ? "w-8 bg-[#D8B875]" : "w-2.5 bg-white/40 hover:bg-white/70"}`}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                aria-label="Next testimonial"
+                onClick={() => setTestimonialIndex((index) => (index + 1) % TESTIMONIALS.length)}
+                className="rounded-full border border-white/25 p-3 text-white transition-colors hover:border-[#D8B875] hover:text-[#D8B875]"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }

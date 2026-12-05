@@ -1,32 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PREMIUM_FLAVOURS, STANDARD_FLAVOURS } from "../data/flavours";
 
 export const Route = createFileRoute("/menu")({ component: MenuPage });
-
-const STANDARD_FLAVOURS = [
-  "Vanilla",
-  "Orange",
-  "Pineapple",
-  "Strawberry",
-  "Blueberry",
-  "Passion",
-  "Coconut",
-  "Lemon",
-  "Raspberry",
-  "Bubblegum",
-  "Blackcurrant",
-  "Mango",
-  "Piña Colada",
-];
-
-const PREMIUM_FLAVOURS = [
-  "Orange / Chocolate",
-  "Vanilla / Mint",
-  "Vanilla / Chocochip",
-  "Cookies / Cream",
-  "Red Velvet / Chocolate",
-  "Chocolate / Mint",
-  "Black Forest",
-];
 
 type PriceRow = { size: string; price: number };
 

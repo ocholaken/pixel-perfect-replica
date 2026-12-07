@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "../context/AuthContext";
@@ -7,6 +7,7 @@ import { formatCartItemName, supportsTopperName, useCart } from "../lib/store";
 import { calculateKgPrice, kgPriceBreakdown } from "../lib/cake-weights";
 import { supabase } from "../lib/supabase";
 import { sendOrderNotifications } from "../lib/orderNotifications.functions";
+import { normalizeMpesaPhone, normalizePaymentStatus } from "../lib/intasend";
 
 export const Route = createFileRoute("/checkout")({ component: Checkout });
 
@@ -15,22 +16,136 @@ function Checkout() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const sendOrderNotificationsFn = useServerFn(sendOrderNotifications);
-  const [method, setMethod] = useState("mpesa");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [paymentState, setPaymentState] = useState<"pending" | "success" | "failed" | null>(null);
+  const [invoiceId, setInvoiceId] = useState("");
+  const [pendingReference, setPendingReference] = useState("");
+
+  useEffect(() => {
+    try {
+      const pending = JSON.parse(
+        sessionStorage.getItem("sweet-serenity-pending-payment") || "null",
+      ) as { invoiceId?: unknown; reference?: unknown } | null;
+      if (typeof pending?.invoiceId === "string" && typeof pending.reference === "string") {
+        setInvoiceId(pending.invoiceId);
+        setPendingReference(pending.reference);
+        setPaymentState("pending");
+      }
+    } catch (storageError) {
+      console.warn("[Checkout] Saved payment status could not be restored.", storageError);
+    }
+  }, []);
+
+  const waitForPayment = async (invoice: string) => {
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 2500));
+      const response = await fetch(`/api/pay?invoice_id=${encodeURIComponent(invoice)}`, {
+        cache: "no-store",
+      });
+      const result = (await response.json()) as { state?: unknown; error?: unknown };
+      if (!response.ok) {
+        throw new Error(
+          typeof result.error === "string" ? result.error : "Payment status could not be checked.",
+        );
+      }
+
+      const status = normalizePaymentStatus(result.state);
+      if (status !== "pending") return status;
+    }
+    return "pending";
+  };
+
+  const finishPaidOrder = async (
+    reference: string,
+    name: string,
+    orderEmail: string,
+    phone: string,
+    orderDate: string,
+    deliveryType: string,
+    location: string,
+  ) => {
+    const firstItem = cart[0];
+    let notificationFailed = false;
+    if (firstItem) {
+      try {
+        const notifications = await sendOrderNotificationsFn({
+          data: {
+            orderId: reference,
+            customerName: name,
+            customerEmail: orderEmail,
+            customerPhone: phone,
+            cakeSlug: firstItem.slug,
+            cakeName: cart
+              .map(
+                (item) =>
+                  `${formatCartItemName(item)}, ${item.size}, KSh ${item.price.toLocaleString("en-KE")}`,
+              )
+              .join("; "),
+            flavour: firstItem.flavour,
+            size: firstItem.size,
+            items: cart.map((item) => ({
+              name: formatCartItemName(item),
+              size: item.size,
+              price: item.price,
+              quantity: item.quantity,
+            })),
+            dateNeeded: orderDate,
+            deliveryType,
+            location: location || "Not specified",
+            total,
+          },
+        });
+        notificationFailed = Object.values(notifications).some((sent) => !sent);
+      } catch (notificationError) {
+        console.error(
+          "[Checkout] Payment succeeded, but order notifications could not run.",
+          notificationError,
+        );
+        notificationFailed = true;
+      }
+    }
+
+    try {
+      sessionStorage.setItem(
+        "sweet-serenity-last-order",
+        JSON.stringify({ reference, name, payment: "mpesa", total }),
+      );
+      sessionStorage.removeItem("sweet-serenity-pending-payment");
+      sessionStorage.removeItem("sweet-serenity-pending-order");
+    } catch (storageError) {
+      console.warn(
+        "[Checkout] Payment succeeded but browser order details could not be saved.",
+        storageError,
+      );
+    }
+    setPaymentState("success");
+    toast.success("M-Pesa payment confirmed.");
+    if (notificationFailed) {
+      toast.warning("Payment was received, but one or more order confirmations could not be sent.");
+    }
+    window.setTimeout(() => {
+      void navigate({ to: "/confirmation", search: { reference } });
+    }, 900);
+  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const name = String(data.get("name") || "").trim() || "Sweet Serenity Customer";
     const phone = String(data.get("phone") || "").trim();
+    const mpesaPhone = normalizeMpesaPhone(phone);
     const email = String(data.get("email") || "").trim();
     const orderDate = String(data.get("date") || "");
-    if (!phone || !email || !orderDate) return;
+    if (!mpesaPhone || !email || !orderDate || !Number.isFinite(total) || total <= 0) {
+      setError("Enter a valid M-Pesa number, email, delivery date, and order amount.");
+      return;
+    }
     setLoading(true);
     setError("");
+    setPaymentState(null);
 
-    const reference = `SS-${Date.now().toString().slice(-8)}`;
+    const reference = `SS-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     const orderEmail = (user?.email || email).trim().toLowerCase();
     const orderItems = cart.map((item) => ({
       slug: item.slug,
@@ -44,92 +159,153 @@ function Checkout() {
       price: item.price,
     }));
     const cakeName = cart.map(formatCartItemName).join(", ");
-    const primaryOrder = {
-      user_email: orderEmail,
-      user_name: name,
-      cake_name: cakeName || "Cake Order",
-      items: orderItems,
-      total_price: total,
-      status: "pending",
-    };
     try {
-      const { error: customerError } = await supabase
-        .from("customers")
-        .upsert({ email, name, full_name: name, phone }, { onConflict: "email" })
-        .select("id")
-        .single();
-      if (customerError) throw customerError;
-
-      let { error: orderError } = await supabase.from("orders").insert(primaryOrder);
-      if (orderError && /column .*orders|schema cache/i.test(orderError.message)) {
-        ({ error: orderError } = await supabase.from("orders").insert({
-          user_email: orderEmail,
-          total_price: total,
-          status: "pending",
-        }));
-      }
+      const { error: orderError } = await supabase.from("orders").insert({
+        reference,
+        user_email: orderEmail,
+        user_name: name,
+        phone: mpesaPhone,
+        cake_name: cakeName || "Cake Order",
+        items: orderItems,
+        subtotal: total,
+        total_price: total,
+        payment_method: "mpesa",
+        payment_status: "pending",
+        fulfilment: String(data.get("fulfilment") || "Delivery"),
+        delivery_location: String(data.get("location") || "").trim(),
+        order_date: orderDate,
+        pickup_time: String(data.get("pickup_time") || "") || null,
+        instructions: String(data.get("instructions") || "").trim(),
+        status: "pending",
+      });
       if (orderError) throw orderError;
-    } catch (orderError) {
-      console.error("[Checkout] The order could not be saved.", orderError);
-      setError(
-        orderError instanceof Error
-          ? orderError.message
-          : "We could not save your order. Please try again.",
-      );
-      setLoading(false);
-      return;
-    }
 
-    let notificationFailed = false;
-    const firstItem = cart[0];
-    if (firstItem) {
-      try {
-        const notifications = await sendOrderNotificationsFn({
-          data: {
-            orderId: reference,
-            customerName: name,
-            customerEmail: orderEmail,
-            customerPhone: phone,
-            cakeSlug: firstItem.slug,
-            cakeName:
-              cart
-                .map(
-                  (item) =>
-                    `${formatCartItemName(item)}, ${item.size}, KSh ${item.price.toLocaleString("en-KE")}`,
-                )
-                .join("; ") || formatCartItemName(firstItem),
-            flavour: firstItem.flavour,
-            size: firstItem.size,
-            items: cart.map((item) => ({
-              name: formatCartItemName(item),
-              size: item.size,
-              price: item.price,
-              quantity: item.quantity,
-            })),
-            dateNeeded: orderDate,
-            deliveryType: String(data.get("fulfilment") || "Delivery"),
-            location: String(data.get("location") || "").trim() || "Not specified",
-            total,
-          },
-        });
-        notificationFailed = Object.values(notifications).some((sent) => !sent);
-      } catch (notificationError) {
-        console.error(
-          "[Checkout] The order was saved, but notifications could not run.",
-          notificationError,
+      const paymentResponse = await fetch("/api/pay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: mpesaPhone, amount: total, reference }),
+      });
+      const payment = (await paymentResponse.json()) as {
+        invoice_id?: unknown;
+        state?: unknown;
+        error?: unknown;
+      };
+      if (!paymentResponse.ok || typeof payment.invoice_id !== "string") {
+        throw new Error(
+          typeof payment.error === "string"
+            ? payment.error
+            : "We could not start your M-Pesa payment. Please try again.",
         );
-        notificationFailed = true;
       }
-    }
 
-    sessionStorage.setItem(
-      "sweet-serenity-last-order",
-      JSON.stringify({ reference, name, payment: method, total }),
-    );
-    toast.success("Your order has been placed with the atelier.");
-    if (notificationFailed)
-      toast.warning("Your order was saved, but one or more confirmations could not be sent.");
-    await navigate({ to: "/account" });
+      setInvoiceId(payment.invoice_id);
+      setPendingReference(reference);
+      try {
+        sessionStorage.setItem(
+          "sweet-serenity-pending-payment",
+          JSON.stringify({ invoiceId: payment.invoice_id, reference }),
+        );
+        sessionStorage.setItem(
+          "sweet-serenity-pending-order",
+          JSON.stringify({
+            name,
+            email: orderEmail,
+            phone,
+            date: orderDate,
+            deliveryType: String(data.get("fulfilment") || "Delivery"),
+            location: String(data.get("location") || "").trim(),
+          }),
+        );
+      } catch (storageError) {
+        console.warn(
+          "[Checkout] Payment details could not be saved in this browser.",
+          storageError,
+        );
+      }
+      const initialStatus = normalizePaymentStatus(payment.state);
+      if (initialStatus === "paid") {
+        await finishPaidOrder(
+          reference,
+          name,
+          orderEmail,
+          phone,
+          orderDate,
+          String(data.get("fulfilment") || "Delivery"),
+          String(data.get("location") || "").trim(),
+        );
+      } else if (initialStatus === "failed") {
+        setPaymentState("failed");
+        setError("M-Pesa did not complete the payment. Please try again.");
+      } else {
+        setPaymentState("pending");
+        const finalStatus = await waitForPayment(payment.invoice_id);
+        if (finalStatus === "paid") {
+          await finishPaidOrder(
+            reference,
+            name,
+            orderEmail,
+            phone,
+            orderDate,
+            String(data.get("fulfilment") || "Delivery"),
+            String(data.get("location") || "").trim(),
+          );
+        } else if (finalStatus === "failed") {
+          setPaymentState("failed");
+          setError("M-Pesa did not complete the payment. Please try again.");
+        }
+      }
+    } catch (paymentError) {
+      console.error("[Checkout] Payment could not be completed.", paymentError);
+      setError(
+        paymentError instanceof Error
+          ? paymentError.message
+          : "We could not process your payment. Please try again.",
+      );
+      setPaymentState("failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const checkPendingPayment = async () => {
+    if (!invoiceId || loading) return;
+    setLoading(true);
+    setError("");
+    try {
+      const status = await waitForPayment(invoiceId);
+      if (status === "paid") {
+        const storedOrder = JSON.parse(
+          sessionStorage.getItem("sweet-serenity-pending-order") || "null",
+        ) as {
+          name?: string;
+          email?: string;
+          phone?: string;
+          date?: string;
+          deliveryType?: string;
+          location?: string;
+        } | null;
+        await finishPaidOrder(
+          pendingReference,
+          storedOrder?.name ?? "Sweet Serenity Customer",
+          storedOrder?.email ?? "",
+          storedOrder?.phone ?? "",
+          storedOrder?.date ?? "",
+          storedOrder?.deliveryType ?? "Delivery",
+          storedOrder?.location ?? "",
+        );
+      } else if (status === "failed") {
+        setPaymentState("failed");
+        setError("M-Pesa did not complete the payment. Please try again.");
+      }
+    } catch (paymentError) {
+      setError(
+        paymentError instanceof Error
+          ? paymentError.message
+          : "We could not confirm the payment status.",
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (!cart.length)
@@ -156,7 +332,7 @@ function Checkout() {
                 required
                 name="phone"
                 type="tel"
-                pattern="^(\+254|254|0)[0-9]{9}$"
+                pattern="^(\+254|254|0)7[0-9]{8}$"
                 placeholder="0712345678"
                 className="form-control"
               />
@@ -203,17 +379,44 @@ function Checkout() {
             </label>
           </div>
           <h2>Payment</h2>
-          <label>
-            <input type="radio" checked={method === "mpesa"} onChange={() => setMethod("mpesa")} />{" "}
-            M-PESA STK Push
+          <p>Pay securely with an M-Pesa STK Push. Your phone will prompt you to enter your PIN.</p>
+          <label className="full">
+            Amount (KES)
+            <input
+              aria-label="Amount in Kenyan shillings"
+              className="form-control"
+              readOnly
+              value={total.toLocaleString("en-KE")}
+            />
           </label>
           {error && <div className="notice">{error}</div>}
+          {paymentState === "pending" && (
+            <div className="notice" role="status">
+              {loading
+                ? "Check your phone and enter your M-Pesa PIN to approve the payment."
+                : "Payment is still pending. If you approved the prompt, check the payment status again."}
+            </div>
+          )}
+          {paymentState === "success" && (
+            <div className="notice" role="status">
+              Payment confirmed. Your order is being prepared.
+            </div>
+          )}
+          {paymentState === "pending" && !loading && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void checkPendingPayment()}
+            >
+              Check payment status
+            </button>
+          )}
           <button
-            disabled={loading}
+            disabled={loading || paymentState === "pending" || paymentState === "success"}
             className="btn btn-primary"
             style={{ width: "100%", marginTop: 20 }}
           >
-            {loading ? "Placing order..." : "Place Order"}
+            {loading ? "Check your phone..." : "Pay with M-Pesa"}
           </button>
         </form>
         <aside className="summary">

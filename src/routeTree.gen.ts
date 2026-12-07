@@ -25,7 +25,9 @@ import { Route as SignupRouteImport } from './routes/signup'
 import { Route as AdminMessagesRouteImport } from './routes/admin/messages'
 import { Route as AdminOrdersRouteImport } from './routes/admin/orders'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiPayRouteImport } from './routes/api/pay'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
+import { Route as ApiPayWebhookRouteImport } from './routes/api/pay/webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -107,10 +109,20 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPayRoute = ApiPayRouteImport.update({
+  id: '/api/pay',
+  path: '/api/pay',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProductSlugRoute = ProductSlugRouteImport.update({
   id: '/product/$slug',
   path: '/product/$slug',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPayWebhookRoute = ApiPayWebhookRouteImport.update({
+  id: '/webhook',
+  path: '/webhook',
+  getParentRoute: () => ApiPayRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -130,7 +142,9 @@ export interface FileRoutesByFullPath {
   '/admin/messages': typeof AdminMessagesRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/pay': typeof ApiPayRouteWithChildren
   '/product/$slug': typeof ProductSlugRoute
+  '/api/pay/webhook': typeof ApiPayWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -149,7 +163,9 @@ export interface FileRoutesByTo {
   '/admin/messages': typeof AdminMessagesRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/pay': typeof ApiPayRouteWithChildren
   '/product/$slug': typeof ProductSlugRoute
+  '/api/pay/webhook': typeof ApiPayWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -169,7 +185,9 @@ export interface FileRoutesById {
   '/admin/messages': typeof AdminMessagesRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/pay': typeof ApiPayRouteWithChildren
   '/product/$slug': typeof ProductSlugRoute
+  '/api/pay/webhook': typeof ApiPayWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -190,7 +208,9 @@ export interface FileRouteTypes {
     | '/admin/messages'
     | '/admin/orders'
     | '/api/health'
+    | '/api/pay'
     | '/product/$slug'
+    | '/api/pay/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -209,7 +229,9 @@ export interface FileRouteTypes {
     | '/admin/messages'
     | '/admin/orders'
     | '/api/health'
+    | '/api/pay'
     | '/product/$slug'
+    | '/api/pay/webhook'
   id:
     | '__root__'
     | '/'
@@ -228,7 +250,9 @@ export interface FileRouteTypes {
     | '/admin/messages'
     | '/admin/orders'
     | '/api/health'
+    | '/api/pay'
     | '/product/$slug'
+    | '/api/pay/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -246,6 +270,7 @@ export interface RootRouteChildren {
   ShopRoute: typeof ShopRoute
   SignupRoute: typeof SignupRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiPayRoute: typeof ApiPayRouteWithChildren
   ProductSlugRoute: typeof ProductSlugRoute
 }
 
@@ -363,12 +388,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/pay': {
+      id: '/api/pay'
+      path: '/api/pay'
+      fullPath: '/api/pay'
+      preLoaderRoute: typeof ApiPayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/product/$slug': {
       id: '/product/$slug'
       path: '/product/$slug'
       fullPath: '/product/$slug'
       preLoaderRoute: typeof ProductSlugRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/pay/webhook': {
+      id: '/api/pay/webhook'
+      path: '/webhook'
+      fullPath: '/api/pay/webhook'
+      preLoaderRoute: typeof ApiPayWebhookRouteImport
+      parentRoute: typeof ApiPayRoute
     }
   }
 }
@@ -385,6 +424,17 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
+interface ApiPayRouteChildren {
+  ApiPayWebhookRoute: typeof ApiPayWebhookRoute
+}
+
+const ApiPayRouteChildren: ApiPayRouteChildren = {
+  ApiPayWebhookRoute: ApiPayWebhookRoute,
+}
+
+const ApiPayRouteWithChildren =
+  ApiPayRoute._addFileChildren(ApiPayRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
@@ -400,6 +450,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShopRoute: ShopRoute,
   SignupRoute: SignupRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiPayRoute: ApiPayRouteWithChildren,
   ProductSlugRoute: ProductSlugRoute,
 }
 export const routeTree = rootRouteImport

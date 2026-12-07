@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   getCakePricing,
+  KG_OPTIONS,
   formatKgDecimal,
   formatKgFraction,
   formatKgLabel,
@@ -203,9 +204,13 @@ function ProductPage() {
     .map(Number)
     .filter((kg) => Number.isFinite(kg) && kg > 0)
     .sort((left, right) => left - right);
+  const selectableKgSizes = availableKgSizes.length > 0 ? availableKgSizes : KG_OPTIONS;
   const customWeight = customKgSelected ? parseCustomKg(customKg) : undefined;
   const effectiveKg = customKgSelected ? customWeight : selectedKg;
-  const selectedPrice = effectiveKg === undefined ? undefined : sizePrices[String(effectiveKg)];
+  const selectedPrice =
+    effectiveKg === undefined
+      ? undefined
+      : getCakePricing(product.slug, product.price, effectiveKg, sizePrices).price;
 
   return (
     <section className="section">
@@ -244,7 +249,7 @@ function ProductPage() {
                     : `Size price KSh ${selectedPrice.toLocaleString("en-KE")} × ${quantity} = KSh ${(selectedPrice * quantity).toLocaleString("en-KE")}`}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {availableKgSizes.map((kg) => (
+                {selectableKgSizes.map((kg) => (
                   <button
                     key={kg}
                     type="button"
@@ -258,11 +263,6 @@ function ProductPage() {
                     <small className="ml-1 text-[10px]">({formatKgDecimal(kg)} Kg)</small>
                   </button>
                 ))}
-                {!pricingLoading && availableKgSizes.length === 0 && (
-                  <p className="text-sm text-[#756858]">
-                    {pricingError || "No size prices are available for this cake."}
-                  </p>
-                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -312,8 +312,8 @@ function ProductPage() {
                 ))}
               </select>
               <p className="mt-2 text-xs leading-5 text-[#756858]">
-                The price shown is for this cake and size. We’ll confirm any flavour price difference
-                before baking.
+                The price shown is for this cake and size. We’ll confirm any flavour price
+                difference before baking.
               </p>
             </div>
             <div>
@@ -335,7 +335,7 @@ function ProductPage() {
                 if (effectiveKg === undefined || selectedPrice === undefined) return;
                 const pricing = getCakePricing(
                   product.slug,
-                  selectedPrice,
+                  product.price,
                   effectiveKg,
                   sizePrices,
                 );
@@ -362,7 +362,7 @@ function ProductPage() {
                 if (effectiveKg === undefined || selectedPrice === undefined) return;
                 const pricing = getCakePricing(
                   product.slug,
-                  selectedPrice,
+                  product.price,
                   effectiveKg,
                   sizePrices,
                 );

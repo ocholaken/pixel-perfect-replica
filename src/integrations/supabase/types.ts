@@ -21,14 +21,14 @@ export type Database = {
         Relationships: [];
       };
       customers: {
-        Row: { id: string; name: string; full_name: string; phone: string; email: string | null; created_at: string };
-        Insert: { id?: string; name: string; full_name: string; phone: string; email?: string | null; created_at?: string };
+        Row: { id: string; name?: string; full_name: string; phone: string; email: string | null; created_at: string };
+        Insert: { id?: string; name?: string; full_name: string; phone: string; email?: string | null; created_at?: string };
         Update: Partial<Database["public"]["Tables"]["customers"]["Insert"]>;
         Relationships: [];
       };
       orders: {
-        Row: { id: string; reference: string; customer_id: string | null; fulfilment: string; delivery_location: string; order_date: string; pickup_time: string | null; instructions: string; items: Json; subtotal: number; payment_method: string; payment_status: string; status: string; created_at: string };
-        Insert: { id?: string; reference: string; customer_id?: string | null; fulfilment: string; delivery_location?: string; order_date: string; pickup_time?: string | null; instructions?: string; items?: Json; subtotal?: number; payment_method?: string; payment_status?: string; status?: string; created_at?: string };
+        Row: { id: string; reference: string | null; user_id: string | null; customer_id: string | null; user_name: string | null; user_email: string | null; phone: string | null; cake_name: string | null; fulfilment: string; delivery_location: string; order_date: string | null; pickup_time: string | null; instructions: string; items: Json; subtotal: number; total_price: number | null; payment_method: string; payment_status: string; payment_invoice_id: string | null; payment_api_ref: string | null; status: string; created_at: string };
+        Insert: { id?: string; reference?: string | null; user_id?: string | null; customer_id?: string | null; user_name?: string | null; user_email?: string | null; phone?: string | null; cake_name?: string | null; fulfilment?: string; delivery_location?: string; order_date?: string | null; pickup_time?: string | null; instructions?: string; items?: Json; subtotal?: number; total_price?: number | null; payment_method?: string; payment_status?: string; payment_invoice_id?: string | null; payment_api_ref?: string | null; status?: string; created_at?: string };
         Update: Partial<Database["public"]["Tables"]["orders"]["Insert"]>;
         Relationships: [];
       };

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { normalizeMpesaPhone, normalizePaymentStatus, readInvoicePayload } from "./intasend";
+import {
+  normalizeMpesaPhone,
+  normalizePaymentStatus,
+  readIntaSendError,
+  readInvoicePayload,
+} from "./intasend";
 
 describe("normalizeMpesaPhone", () => {
   it.each([
@@ -41,5 +46,19 @@ describe("readInvoicePayload", () => {
   it("rejects non-object responses", () => {
     expect(readInvoicePayload(null)).toBeNull();
     expect(readInvoicePayload([])).toBeNull();
+  });
+});
+
+describe("readIntaSendError", () => {
+  it("extracts the provider's error detail", () => {
+    expect(readIntaSendError({ detail: "Invalid API key." }, "secret-value")).toBe(
+      "Invalid API key.",
+    );
+  });
+
+  it("redacts a secret echoed in the provider error", () => {
+    expect(
+      readIntaSendError({ message: "Invalid credential secret-value" }, "secret-value"),
+    ).toBe("Invalid credential [redacted]");
   });
 });

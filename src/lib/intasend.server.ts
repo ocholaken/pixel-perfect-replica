@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "../integrations/supabase/client.server";
 import { normalizePaymentStatus, readInvoicePayload } from "./intasend";
 
-const INTASEND_URL = "https://payment.intasend.com/api/v1";
+const INTASEND_URL = "https://api.intasend.com/api/v1";
 
 type OrderPayment = {
   reference: string;
@@ -26,7 +26,7 @@ export async function requestIntaSend(
   secretKey: string,
 ): Promise<{ response: Response; payload: unknown }> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15_000);
+  const timeout = setTimeout(() => controller.abort(), 30_000);
   try {
     const response = await fetch(url, {
       ...init,
@@ -52,7 +52,7 @@ export async function requestIntaSend(
 }
 
 export async function verifyAndSyncInvoice(invoiceId: string) {
-  const secretKey = process.env["INTASEND_SECRET_KEY"]?.trim();
+  const secretKey = process.env.INTASEND_SECRET_KEY?.trim();
   if (!secretKey) throw new PaymentLookupError("Payments are not configured.", 503);
 
   const { data: order, error: orderError } = await supabaseAdmin

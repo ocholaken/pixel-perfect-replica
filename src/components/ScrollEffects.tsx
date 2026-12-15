@@ -14,14 +14,6 @@ export function ScrollEffects() {
   });
 
   useEffect(() => {
-    const lenis = new Lenis({
-      lerp: 0.09,
-      duration: 1.2,
-      smoothWheel: true,
-      autoRaf: true,
-    });
-    lenisRef.current = lenis;
-
     let isVisible = false;
     const updateVisibility = () => {
       const nextVisibility = window.scrollY > 600;
@@ -31,11 +23,47 @@ export function ScrollEffects() {
       }
     };
 
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion) {
+      updateVisibility();
+      window.addEventListener("scroll", updateVisibility, { passive: true });
+
+      return () => {
+        window.removeEventListener("scroll", updateVisibility);
+      };
+    }
+
+    const lenis = new Lenis({
+      lerp: 0.075,
+      duration: 1.05,
+      smoothWheel: true,
+      smoothTouch: false,
+      wheelMultiplier: 0.9,
+      autoRaf: true,
+    });
+    lenisRef.current = lenis;
+
+    const handleAnchorClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest<HTMLAnchorElement>('a[href^="#"]');
+      if (!anchor) return;
+      const hash = anchor.getAttribute("href");
+      if (!hash || hash === "#") return;
+      const section = document.querySelector(hash);
+      if (!section) return;
+      event.preventDefault();
+      lenis.scrollTo(section, { offset: -88, duration: 1 });
+      window.history.replaceState(null, "", hash);
+    };
+
     updateVisibility();
     window.addEventListener("scroll", updateVisibility, { passive: true });
+    document.addEventListener("click", handleAnchorClick);
 
     return () => {
       window.removeEventListener("scroll", updateVisibility);
+      document.removeEventListener("click", handleAnchorClick);
       lenis.destroy();
       lenisRef.current = null;
     };
@@ -43,7 +71,7 @@ export function ScrollEffects() {
 
   const scrollToTop = () => {
     if (lenisRef.current) {
-      lenisRef.current.scrollTo(0, { duration: 1.2 });
+      lenisRef.current.scrollTo(0, { duration: 0.9 });
       return;
     }
 

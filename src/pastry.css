@@ -126,7 +126,7 @@ table{max-width:100%}
   .site-header .nav a,.site-header .nav button{min-height:44px;display:flex;align-items:center}
 }
 
-/* Bespoke cake atelier controls */
+/* Bespoke cake sweetserenity controls */
 main input,main select,main textarea{border-color:#E8D7B5;background:#fff}
 form select,form input,form textarea{width:100%;min-width:0;border:1px solid #E8D7B5;border-radius:12px;background:#fff;padding:12px 14px;font-size:14px;color:#2B2118;outline:none;transition:border-color .2s ease,box-shadow .2s ease}
 form select,form input{height:48px}

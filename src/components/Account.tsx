@@ -68,7 +68,7 @@ export function Account() {
         ? `Welcome to Sweet Serenity${profile?.full_name ? `, ${profile.full_name.split(/\s+/)[0]}` : ""}!`
         : "Welcome back to Sweet Serenity!";
       toast.success(welcomeMessage);
-      setLoginSuccess(`${welcomeMessage} Redirecting to your atelier...`);
+      setLoginSuccess(`${welcomeMessage} Redirecting to your sweetserenity...`);
       document.body.style.opacity = "1";
       window.setTimeout(() => {
         document.body.style.opacity = "0";
@@ -112,7 +112,7 @@ export function Account() {
         {created && <div className="mt-6 rounded-[14px] border border-green-200 bg-green-50 px-4 py-3 text-center text-sm font-medium text-green-700" role="status">Account created! Please login.</div>}
         {loginSuccess && <div className="mt-6 rounded-[14px] border border-green-200 bg-green-50 px-4 py-3 text-center text-sm font-medium text-green-700" role="status">{loginSuccess}</div>}
         {authError && <div className="mt-6 rounded-[14px] border border-[#e8d5b5] bg-[#fefaf3] px-4 py-3 text-center text-sm text-black" role="alert">{authError}</div>}
-        {authError && <Link to="/signup" className="block mt-3 text-center text-[13px] font-medium text-[#c9a86a] underline underline-offset-4">Create new atelier account</Link>}
+        {authError && <Link to="/signup" className="block mt-3 text-center text-[13px] font-medium text-[#c9a86a] underline underline-offset-4">Create new sweetserenity account</Link>}
 
         <div className="mt-8 space-y-5">
           <div>
@@ -132,7 +132,7 @@ export function Account() {
           </div>
           <button type="submit" disabled={loading} className="w-full bg-gradient-to-b from-[#d4b77a] to-[#c9a86a] hover:from-[#c9a86a] hover:to-[#b8955a] text-white font-serif text-[15px] tracking-[0.15em] py-[15px] rounded-[14px] shadow-[0_10px_25px_rgba(201,168,106,0.35)] transition-all duration-300 hover:-translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-70">{loading ? "SIGNING IN..." : "SIGN IN"}</button>
           <div className="flex items-center gap-4 py-2"><div className="h-[1px] flex-1 bg-[#e8d5b5]" /><span className="text-[12px] tracking-widest text-gray-400">OR</span><div className="h-[1px] flex-1 bg-[#e8d5b5]" /></div>
-          <p className="text-center text-[14px] text-black"><span className="font-medium">New to Sweet Serenity?</span><br /><Link to="/signup" className="font-medium text-[#c9a86a] underline decoration-[#c9a86a] underline-offset-4">Create an atelier account</Link></p>
+          <p className="text-center text-[14px] text-black"><span className="font-medium">New to Sweet Serenity?</span><br /><Link to="/signup" className="font-medium text-[#c9a86a] underline decoration-[#c9a86a] underline-offset-4">Create an sweetserenity account</Link></p>
         </div>
       </motion.form>
     </main>

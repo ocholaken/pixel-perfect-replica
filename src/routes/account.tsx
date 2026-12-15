@@ -23,7 +23,7 @@ const currency = (value: number) => `KSh ${Math.round(value).toLocaleString("en-
 const orderCakeNames = (order: Order, includeSize = false) => order.items?.map((item) => {
   const name = formatStoredOrderItemName(item);
   return name && includeSize && item.size ? `${name} - Size: ${formatOrderSize(item.size, item.weight_kg, true)}` : name;
-}).filter(Boolean).join(", ") || order.cake_name?.trim() || "Atelier Cake";
+}).filter(Boolean).join(", ") || order.cake_name?.trim() || "SweetSerenity Cake";
 
 const formatOrderDate = (value?: string | null) => {
   if (!value) return "-";
@@ -54,7 +54,7 @@ function AccountPage() {
     if (!loginGreeting) return;
     if (loginGreeting === "first") {
       toast.success("Welcome to Sweet Serenity!", {
-        description: "Your atelier account is ready. We are delighted to have you.",
+        description: "Your sweetserenity account is ready. We are delighted to have you.",
       });
     } else {
       toast.success("Welcome back to Sweet Serenity!", {
@@ -112,7 +112,7 @@ function AccountPage() {
   if (loading) {
     return (
       <main className="min-h-screen bg-[#FFF8F0] px-4 py-10">
-        <p className="mb-5 text-center text-sm font-medium text-[#80601F]">Preparing your atelier...</p>
+        <p className="mb-5 text-center text-sm font-medium text-[#80601F]">Preparing your sweetserenity...</p>
         <div className="mx-auto max-w-[1200px] animate-pulse space-y-5">
           <div className="h-56 rounded-[28px] bg-white/80 shadow-sm" />
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[1, 2, 3, 4].map((item) => <div key={item} className="h-32 rounded-[22px] bg-white/80" />)}</div>
@@ -140,11 +140,11 @@ function AccountPage() {
   const firstName = profile?.full_name?.trim().split(/\s+/)[0] || user.user_metadata?.full_name?.split(/\s+/)[0] || "Member";
   const memberSince = user.created_at
     ? new Date(user.created_at).toLocaleDateString("en-KE", { month: "long", year: "numeric" })
-    : "Atelier member";
+    : "SweetSerenity member";
   const insight = analytics.pendingCount > 0
-    ? `You have ${analytics.pendingCount} ${analytics.pendingCount === 1 ? "order" : "orders"} awaiting atelier confirmation. Our chef will confirm shortly.`
+    ? `You have ${analytics.pendingCount} ${analytics.pendingCount === 1 ? "order" : "orders"} awaiting sweetserenity confirmation. Our chef will confirm shortly.`
     : orders.length === 0
-      ? "Your atelier journey begins. Order your first signature cake."
+      ? "Your sweetserenity journey begins. Order your first signature cake."
       : analytics.totalSpent > 20000
         ? "You are in our Top 5% of patrons - Thank you."
         : "Your celebrations are in good hands. Thank you for choosing Sweet Serenity.";
@@ -156,7 +156,7 @@ function AccountPage() {
           <div className="absolute right-0 top-0 h-full w-1/3 bg-[radial-gradient(circle_at_top_right,rgba(201,168,106,.22),transparent_68%)]" />
           <div className="relative flex flex-col gap-7 md:flex-row md:items-end md:justify-between">
             <div>
-              <p className="text-[11px] font-bold tracking-[0.38em] text-[#C9A86A]">SWEET SERENITY - ATELIER MEMBER</p>
+              <p className="text-[11px] font-bold tracking-[0.38em] text-[#C9A86A]">SWEET SERENITY - sweetserenity MEMBER</p>
               <h1 className="mt-4 font-serif text-4xl leading-tight text-[#2B2118] md:text-5xl" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>{loginGreeting === "first" ? `Welcome to Sweet Serenity, ${firstName}` : `Welcome back to Sweet Serenity, ${firstName}`}</h1>
               <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#756858]">
                 <span>{user.email}</span><span className="hidden text-[#C9A86A] sm:inline">/</span><span>Member since {memberSince}</span>
@@ -170,7 +170,7 @@ function AccountPage() {
           <div className="mt-6 flex min-h-[300px] items-center justify-center">
             <div className="text-center">
               <div className="mx-auto h-12 w-12 animate-spin rounded-full border-2 border-[#eadcbf] border-t-[#C9A86A]" />
-              <p className="mt-4 text-sm font-semibold tracking-[0.12em] text-[#80601F]">Preparing your atelier...</p>
+              <p className="mt-4 text-sm font-semibold tracking-[0.12em] text-[#80601F]">Preparing your sweetserenity...</p>
             </div>
           </div>
         )}
@@ -197,11 +197,11 @@ function AccountPage() {
 
             <section className="mt-5 overflow-hidden rounded-[24px] border border-[#EEE1C5] bg-white shadow-[0_14px_45px_rgba(92,67,35,0.08)]">
               <div className="flex items-center justify-between border-b border-[#F1E8D6] px-5 py-5 md:px-7">
-                <div><p className="text-[10px] font-bold tracking-[0.28em] text-[#C9A86A]">ORDER HISTORY</p><h2 className="mt-1 font-serif text-2xl text-[#2B2118]" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>Your Atelier Orders</h2></div>
+                <div><p className="text-[10px] font-bold tracking-[0.28em] text-[#C9A86A]">ORDER HISTORY</p><h2 className="mt-1 font-serif text-2xl text-[#2B2118]" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>Your SweetSerenity Orders</h2></div>
                 <span className="rounded-full bg-[#FFF8F0] px-3 py-1 text-xs font-semibold text-[#80601F]">{orders.length} total</span>
               </div>
               {ordersLoading ? <div className="p-7"><div className="h-16 animate-pulse rounded-xl bg-[#F8F3EA]" /></div> : sortedOrders.length === 0 ? (
-                <div className="px-6 py-16 text-center"><div className="text-6xl" role="img" aria-label="Cake">🎂</div><h3 className="mt-5 font-serif text-3xl text-[#2B2118]" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>No orders yet</h3><p className="mt-2 text-sm text-[#756858]">Your first signature celebration is waiting.</p><Link to="/shop" className="mt-6 inline-flex rounded-full bg-[#C9A86A] px-6 py-3 text-xs font-bold tracking-[0.15em] text-white shadow-[0_10px_25px_rgba(201,168,106,.28)]">Explore Atelier</Link></div>
+                <div className="px-6 py-16 text-center"><div className="text-6xl" role="img" aria-label="Cake">🎂</div><h3 className="mt-5 font-serif text-3xl text-[#2B2118]" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>No orders yet</h3><p className="mt-2 text-sm text-[#756858]">Your first signature celebration is waiting.</p><Link to="/shop" className="mt-6 inline-flex rounded-full bg-[#C9A86A] px-6 py-3 text-xs font-bold tracking-[0.15em] text-white shadow-[0_10px_25px_rgba(201,168,106,.28)]">Explore SweetSerenity</Link></div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[720px] text-left">
@@ -227,7 +227,7 @@ function AccountPage() {
               </div>
             </section>
             <section className="overflow-hidden rounded-[24px] bg-[#2B2118] p-6 text-white shadow-[0_14px_45px_rgba(43,33,24,0.18)]">
-              <p className="text-[10px] font-bold tracking-[0.28em] text-[#D8B875]">ATELIER HOURS</p><h2 className="mt-2 font-serif text-2xl" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>Yala, Siaya County, Kenya</h2><div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-sm"><span className="text-white/65">Monday - Saturday</span><strong>8am - 7pm</strong></div><div className="mt-3 flex items-center justify-between text-sm"><span className="text-white/65">Sunday</span><strong>Private orders</strong></div>
+              <p className="text-[10px] font-bold tracking-[0.28em] text-[#D8B875]">sweetserenity HOURS</p><h2 className="mt-2 font-serif text-2xl" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>Yala, Siaya County, Kenya</h2><div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-sm"><span className="text-white/65">Monday - Saturday</span><strong>8am - 7pm</strong></div><div className="mt-3 flex items-center justify-between text-sm"><span className="text-white/65">Sunday</span><strong>Private orders</strong></div>
             </section>
           </aside>
         </div>
@@ -248,17 +248,17 @@ function WelcomeExperience({ firstName, firstVisit }: { firstName: string; first
         <h2 className="mt-5 font-serif text-4xl leading-tight text-[#2B2118] md:text-6xl" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>{firstVisit ? `Welcome to Sweet Serenity, ${firstName}` : `Welcome back, ${firstName}`}</h2>
         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-[#756858] md:text-lg">{firstVisit ? "Your sweet sanctuary awaits. Where every cake is a work of art, baked with love." : "Welcome back to your sweet sanctuary. Your favourite cakes are waiting."}</p>
         <div className="mt-7 text-[#C9A86A] tracking-[1em]">✦ ✦ ✦</div>
-        <span className="mt-7 inline-flex rounded-full border border-[#D8B875] bg-[#FFF4D6] px-5 py-2 text-[11px] font-bold tracking-[0.18em] text-[#80601F]">{firstVisit ? "NEW ATELIER MEMBER" : "SWEET SERENITY MEMBER"}</span>
+        <span className="mt-7 inline-flex rounded-full border border-[#D8B875] bg-[#FFF4D6] px-5 py-2 text-[11px] font-bold tracking-[0.18em] text-[#80601F]">{firstVisit ? "NEW sweetserenity MEMBER" : "SWEET SERENITY MEMBER"}</span>
       </section>
 
       <section className="mt-6 grid gap-5 md:grid-cols-3">
         <WelcomeFeature emoji="🎂" title="Order Your First Cake" text="Signature cakes crafted fresh for your celebrations." label="Order Now" to="/shop" />
-        <WelcomeFeature emoji="🥐" title="Explore Cakes" text="Velvet, Chocolate Truffle, Red Velvet & more atelier favourites." label="Explore Cakes" to="/shop" />
-        <WelcomeFeature emoji="📜" title="View Menu" text="Pastries, Croissants, Breads & our full atelier collection." label="View Menu" to="/menu" />
+        <WelcomeFeature emoji="🥐" title="Explore Cakes" text="Velvet, Chocolate Truffle, Red Velvet & more sweetserenity favourites." label="Explore Cakes" to="/shop" />
+        <WelcomeFeature emoji="📜" title="View Menu" text="Pastries, Croissants, Breads & our full sweetserenity collection." label="View Menu" to="/menu" />
       </section>
 
       <section className="mt-6 flex flex-col gap-5 rounded-[24px] bg-[#2B2118] px-7 py-8 md:flex-row md:items-center md:justify-between md:px-10">
-        <p className="max-w-xl font-serif text-xl leading-relaxed text-[#D8B875] md:text-2xl" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>Your first order is special. Let our atelier create something unforgettable for you.</p>
+        <p className="max-w-xl font-serif text-xl leading-relaxed text-[#D8B875] md:text-2xl" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>Your first order is special. Let our sweetserenity create something unforgettable for you.</p>
         <div className="flex flex-col gap-3 sm:flex-row">
           <Link to="/shop" className="rounded-full bg-[#C9A86A] px-6 py-3 text-center text-xs font-bold tracking-[0.12em] text-[#2B2118]">Start Your Order →</Link>
           <a href="https://wa.me/254713380906?text=Hello%20Sweet%20Serenity!%20I%20have%20a%20question%20about%20your%20cakes." target="_blank" rel="noreferrer" className="rounded-full border border-[#D8B875] px-6 py-3 text-center text-xs font-bold tracking-[0.12em] text-[#D8B875]">Chat on WhatsApp</a>

@@ -34,3 +34,31 @@ export function readInvoicePayload(value: unknown): Record<string, unknown> | nu
 
   return payload;
 }
+
+function findProviderError(value: unknown): string | null {
+  if (typeof value === "string") return value.trim() || null;
+  if (!value || typeof value !== "object") return null;
+
+  if (Array.isArray(value)) {
+    const messages = value.map(findProviderError).filter((message): message is string => !!message);
+    return messages.length ? messages.join("; ") : null;
+  }
+
+  const record = value as Record<string, unknown>;
+  for (const key of ["detail", "message", "error", "errors", "error_message", "description"]) {
+    const message = findProviderError(record[key]);
+    if (message) return message;
+  }
+  return null;
+}
+
+export function readIntaSendError(payload: unknown, secretKey: string): string {
+  const providerError = findProviderError(payload);
+  const serializedPayload = providerError ? null : JSON.stringify(payload);
+  const message = (providerError ?? serializedPayload ?? "No error details were provided.")
+    .split(secretKey)
+    .join("[redacted]")
+    .slice(0, 500);
+
+  return message || "No error details were provided.";
+}

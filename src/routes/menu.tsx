@@ -150,7 +150,7 @@ function MenuPage() {
           <p className="text-[11px] font-bold tracking-[0.38em] text-[#C9A86A]">
             THE COMPLETE COLLECTION
           </p>
-          <h1 className="mt-4 font-serif text-5xl md:text-6xl">Atelier Menu</h1>
+          <h1 className="mt-4 font-serif text-5xl md:text-6xl">SweetSerenity Menu</h1>
           <p className="mt-4 text-[#756858]">
             Cakes, pastries and breads prepared fresh at Sweet Serenity.
           </p>
@@ -285,7 +285,7 @@ function MenuPage() {
               className="rounded-[22px] border border-[#E5D7BB] bg-white p-6 text-center shadow-sm"
             >
               <h2 className="font-serif text-2xl">{item}</h2>
-              <p className="mt-2 text-sm text-[#756858]">Available for daily atelier collection.</p>
+              <p className="mt-2 text-sm text-[#756858]">Available for daily sweetserenity collection.</p>
             </div>
           ))}
         </section>

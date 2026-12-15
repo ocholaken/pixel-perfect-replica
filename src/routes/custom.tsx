@@ -85,13 +85,13 @@ function Custom() {
       return;
     }
     setSubmitted(true);
-    toast.success("Your custom cake request is with our atelier.");
+    toast.success("Your custom cake request is with our sweetserenity.");
   };
 
   return (
     <main className="min-h-screen bg-[#FFF8F0] text-[#2B2118]">
       <section className="border-b border-[#E8D7B5] bg-[#1A120B] px-5 py-16 text-center text-white sm:py-20">
-        <p className="text-xs font-bold tracking-[0.32em] text-[#C9A86A]">THE BESPOKE ATELIER</p>
+        <p className="text-xs font-bold tracking-[0.32em] text-[#C9A86A]">THE BESPOKE sweetserenity</p>
         <h1 className="mx-auto mt-5 max-w-3xl font-serif text-4xl leading-tight sm:text-6xl" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>Your Celebration, Crafted Exclusively</h1>
         <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[#D6C7B0] sm:text-base">Tell our master bakers what you imagine. We will shape every detail into a cake worthy of the occasion.</p>
       </section>
@@ -101,7 +101,7 @@ function Custom() {
           <div className="mx-auto max-w-2xl rounded-[28px] border border-[#C9A86A]/40 bg-white px-6 py-16 text-center shadow-[0_24px_70px_rgba(92,67,35,.12)]">
             <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-[#DCFCE7] text-[#166534]"><Sparkles size={34}/></span>
             <p className="mt-7 text-xs font-bold tracking-[0.28em] text-[#C9A86A]">REQUEST RECEIVED</p>
-            <h2 className="mt-3 font-serif text-4xl">Your atelier consultation begins</h2>
+            <h2 className="mt-3 font-serif text-4xl">Your sweetserenity consultation begins</h2>
             <p className="mx-auto mt-4 max-w-lg leading-7 text-[#756858]">We have received your bespoke cake brief. Our cake consultant will confirm availability, artistry details and the final quote.</p>
             <button type="button" onClick={() => setSubmitted(false)} className="mt-7 rounded-full bg-[#2B2118] px-7 py-3 text-sm font-bold text-white">Create Another Cake</button>
           </div>
@@ -112,7 +112,7 @@ function Custom() {
                 <img src="/images/cakes/custom-floral.jpg" alt={`${type} custom cake inspiration`} className="h-[260px] w-full object-cover sm:h-[340px] lg:h-[300px]" />
                 <div className="p-6 text-white">
                   <p className="text-[10px] font-bold tracking-[0.28em] text-[#C9A86A]">YOUR CAKE VISION</p>
-                  <h2 className="mt-3 font-serif text-3xl">{type} Atelier Cake</h2>
+                  <h2 className="mt-3 font-serif text-3xl">{type} SweetSerenity Cake</h2>
                   <p className="mt-3 text-sm leading-6 text-[#D6C7B0]">{selectedSize?.label ?? "Select a Kg size"} · {tiers === "1" ? "Single tier" : `${tiers} tiers`} · {flavour} · {frosting}</p>
                   <div className="mt-6 border-t border-white/10 pt-5">
                     <span className="text-xs text-[#D6C7B0]">Estimated investment</span>
@@ -158,7 +158,7 @@ function Custom() {
               </fieldset>
 
               {fulfilment === "Delivery" && <div className="mt-5"><Field label="Delivery location" icon={<MapPin size={17}/>}><input name="location" placeholder="Yala, Siaya County delivery address"/></Field></div>}
-              <div className="mt-5"><Field label="Additional instructions"><textarea name="instructions" rows={3} placeholder="Dietary needs, delivery notes or anything else our atelier should know"/></Field></div>
+              <div className="mt-5"><Field label="Additional instructions"><textarea name="instructions" rows={3} placeholder="Dietary needs, delivery notes or anything else our sweetserenity should know"/></Field></div>
 
               <div className="mt-7 flex flex-col gap-3 border-t border-[#EEE4D4] pt-6 sm:flex-row sm:items-center sm:justify-between">
                 <div><span className="text-xs font-bold uppercase tracking-[0.18em] text-[#756858]">Estimated total</span><strong className="mt-1 block font-serif text-3xl text-[#80601F]">{selectedSize ? `KES ${estimate.toLocaleString("en-KE")}` : "Select a Kg size"}</strong></div>

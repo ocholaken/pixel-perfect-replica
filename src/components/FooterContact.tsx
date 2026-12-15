@@ -60,7 +60,7 @@ export function FooterContact() {
     { icon: MapPin, title: "Our Location", content: "Siaya County, Yala, Kenya" },
     { icon: Phone, title: "Call Us", content: "0713 380 906", href: "tel:+254713380906" },
     { icon: Mail, title: "Social Handles", content: "@sweetserenity" },
-    { icon: Clock3, title: "Atelier Hours", content: "Mon - Sat: 8:00 AM - 8:00 PM | Sun: 10:00 AM - 6:00 PM" },
+    { icon: Clock3, title: "SweetSerenity Hours", content: "Mon - Sat: 8:00 AM - 8:00 PM | Sun: 10:00 AM - 6:00 PM" },
   ];
 
   return (
@@ -73,7 +73,7 @@ export function FooterContact() {
             <p className="text-xs tracking-[0.3em] text-[#C9A86A]">SWEET SERENITY • SIAYA COUNTY, YALA, KENYA</p>
             <h2 className="mt-5 font-serif text-4xl leading-tight md:text-5xl" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>Let's Create Something Unforgettable</h2>
             <div className="mt-7 flex items-center gap-3 text-[#C9A86A]"><span className="h-px w-[60px] bg-[#C9A86A]" /><span>✦</span></div>
-            <p className="mt-6 max-w-xl leading-7 text-[#D6C7B0]">Every cake is a work of art. Visit our atelier, call us, or send a message below. Our master bakers reply within 1 hour during working hours.</p>
+            <p className="mt-6 max-w-xl leading-7 text-[#D6C7B0]">Every cake is a work of art. Visit our sweetserenity, call us, or send a message below. Our master bakers reply within 1 hour during working hours.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
               {contactCards.map(({ icon: Icon, title, content, href }) => {
                 const inner = <><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#C9A86A]/30 bg-[#C9A86A]/10"><Icon size={19} className="text-[#C9A86A]" /></span><span><strong className="block text-sm text-white">{title}</strong><span className="mt-1 block text-sm leading-5 text-[#D6C7B0]">{content}</span></span></>;
@@ -92,7 +92,7 @@ export function FooterContact() {
                 <span className="grid h-20 w-20 place-items-center rounded-full bg-[#DCFCE7] text-[#166534] shadow-[0_0_0_10px_rgba(201,168,106,.12)]"><CheckCircle2 size={38} /></span>
                 <p className="mt-8 text-xs font-bold tracking-[0.3em] text-[#C9A86A]">PRIVATE MESSAGE</p>
                 <h3 className="mt-3 font-serif text-3xl">Message Received, {submittedName}!</h3>
-                <p className="mt-4 max-w-md leading-7 text-[#756858]">Thank you for reaching out. Our atelier will reply to <strong>{submittedEmail}</strong> within 1 hour.</p>
+                <p className="mt-4 max-w-md leading-7 text-[#756858]">Thank you for reaching out. Our sweetserenity will reply to <strong>{submittedEmail}</strong> within 1 hour.</p>
                 <button type="button" onClick={() => setSent(false)} className="mt-7 rounded-full border border-[#C9A86A] px-6 py-3 text-sm font-bold text-[#80601F]">Send Another Message</button>
               </div>
             ) : (

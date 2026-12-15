@@ -2,11 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   normalizeMpesaPhone,
   normalizePaymentStatus,
+  readIntaSendError,
   readInvoicePayload,
 } from "../../lib/intasend";
 
 const noStore = { "Cache-Control": "no-store" };
-const INTASEND_URL = "https://payment.intasend.com/api/v1";
+const INTASEND_URL = "https://api.intasend.com/api/v1";
 
 function toAmount(value: unknown): number | null {
   const amount = typeof value === "number" ? value : Number(value);
@@ -64,7 +65,7 @@ export const Route = createFileRoute("/api/pay")({
             { status: 400, headers: noStore },
           );
 
-        const secretKey = process.env["INTASEND_SECRET_KEY"]?.trim();
+        const secretKey = process.env.INTASEND_SECRET_KEY?.trim();
         if (!secretKey)
           return Response.json(
             { error: "Payments are not configured." },
@@ -146,7 +147,7 @@ export const Route = createFileRoute("/api/pay")({
                 amount,
                 phone_number: phone,
                 api_ref: apiRef,
-                is_test: process.env["INTASEND_TEST_MODE"]?.toLowerCase() !== "false",
+                is_test: false,
               }),
             },
             secretKey,
@@ -165,7 +166,12 @@ export const Route = createFileRoute("/api/pay")({
         const invoice = readInvoicePayload(providerResult.payload);
         const invoiceId = invoice?.["invoice_id"];
         if (!providerResult.response.ok) {
-          console.error("[IntaSend] STK Push was rejected.", providerResult.response.status);
+          const providerError = readIntaSendError(providerResult.payload, secretKey);
+          console.error(
+            "[IntaSend] STK Push was rejected.",
+            providerResult.response.status,
+            providerError,
+          );
           const { error: failureSaveError } = await supabaseAdmin
             .from("orders")
             .update({ payment_status: "failed" })
@@ -178,7 +184,7 @@ export const Route = createFileRoute("/api/pay")({
           }
           return Response.json(
             {
-              error: "IntaSend rejected the M-Pesa payment. Check the number and try again.",
+              error: `IntaSend rejected the M-Pesa payment (${providerResult.response.status}): ${providerError}`,
             },
             { status: 502, headers: noStore },
           );

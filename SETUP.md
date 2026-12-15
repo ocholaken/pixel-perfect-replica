@@ -7,15 +7,12 @@ In the project root, open `.env` and set the IntaSend values:
 ```dotenv
 INTASEND_PUBLISHABLE_KEY=
 INTASEND_SECRET_KEY=
-INTASEND_TEST_MODE=
 ```
 
 Paste your **Secret Key** from the IntaSend Dashboard into the value after
 `INTASEND_SECRET_KEY=`. Keep it in `.env` only: do not add a `VITE_` prefix,
 paste it into frontend code, or commit `.env`. `.env.example` contains blank
-placeholders and is safe to commit. Test mode is enabled unless you explicitly
-set `INTASEND_TEST_MODE=false`; only do so when you are ready to accept live
-payments.
+placeholders and is safe to commit. STK Push requests use Live mode.
 
 The server also needs the existing Supabase `SUPABASE_URL` and
 `SUPABASE_SERVICE_ROLE_KEY` environment values for secure payment/order
@@ -52,6 +49,6 @@ payment: the server checks the invoice directly with IntaSend before updating
 the order.
 
 Deploy `INTASEND_SECRET_KEY`, `INTASEND_PUBLISHABLE_KEY`,
-`INTASEND_TEST_MODE`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` as
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as
 server-side environment variables in production. Do not expose the secret or
 service-role keys to the browser.

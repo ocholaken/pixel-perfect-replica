@@ -1,54 +1,42 @@
-# IntaSend M-Pesa STK Push setup
+# Paystack M-PESA STK Push setup
 
-## 1. Configure the server environment
+## 1. Configure environment variables
 
-In the project root, open `.env` and set the IntaSend values:
+Set these variables in your local environment and deployment:
 
 ```dotenv
-INTASEND_PUBLISHABLE_KEY=
-INTASEND_SECRET_KEY=
+VITE_PAYSTACK_PUBLIC_KEY=
+PAYSTACK_SECRET_KEY=
 ```
 
-Paste your **Secret Key** from the IntaSend Dashboard into the value after
-`INTASEND_SECRET_KEY=`. Keep it in `.env` only: do not add a `VITE_` prefix,
-paste it into frontend code, or commit `.env`. `.env.example` contains blank
-placeholders and is safe to commit. STK Push requests use Live mode.
+Use your Paystack Live public key for `VITE_PAYSTACK_PUBLIC_KEY`; checkout
+validates that the Live key is configured in the browser. The secret key must
+be available to Supabase Edge Functions as `PAYSTACK_SECRET_KEY`; never expose
+it to the browser or commit it. The Edge Functions use that secret to initialize
+and verify transactions. Payments are charged in KES using M-PESA mobile money. The charge request
+converts KES to Paystack's minor currency units and sends Kenyan mobile numbers
+in `2547XXXXXXXX` format.
 
-The server also needs the existing Supabase `SUPABASE_URL` and
-`SUPABASE_SERVICE_ROLE_KEY` environment values for secure payment/order
-updates. Keep the service-role key server-only and configure it in the
-deployment's server environment as well as local development.
+The existing Supabase project URL and anonymous key are used by the browser.
+Supabase Edge Functions use the project URL and service-role key from their
+managed environment.
 
-## 2. Apply the database migrations
+## 2. Apply the database migration
 
-In Supabase, open **SQL Editor** and run these files in timestamp order:
+Apply the migrations in `supabase/migrations` to ensure the orders table has the
+Paystack checkout columns and restrict order payment updates to the service
+role. Public clients can create pending orders, but cannot mark them paid.
 
-[`supabase/migrations/20261207123000_intasend_payment_tracking.sql`](./supabase/migrations/20261207123000_intasend_payment_tracking.sql).
-[`supabase/migrations/20261207160000_intasend_order_compatibility.sql`](./supabase/migrations/20261207160000_intasend_order_compatibility.sql).
+## 3. Deploy the Edge Functions
 
-Together, they add the order/payment tracking fields to existing order tables,
-and prevent public clients from changing an order's payment status.
+Deploy `paystack-charge`, `paystack-status`, and `paystack-webhook`.
+Configure the Paystack webhook URL as
+`https://<project-ref>.supabase.co/functions/v1/paystack-webhook`.
+The webhook signature is verified using `PAYSTACK_SECRET_KEY`.
 
-## 3. Add a payout account
-
-In the IntaSend Dashboard, open **Wallet > Payout Accounts > Add Payout Account**.
-Choose **Bank** or **M-Pesa**, enter the account details, and save the account.
-Use an account you control and complete any verification IntaSend requests.
-Payout accounts are for receiving withdrawals; they are separate from STK
-Push collection setup.
-
-## 4. Configure and test
+## 4. Test checkout
 
 Run the app with `npm run dev`, add a cake to the cart, and complete checkout
-with a valid Kenyan M-Pesa number. The checkout requests an STK Push, polls
-`GET /api/pay?invoice_id=...`, and shows success only after IntaSend confirms
-the payment. The webhook endpoint is `POST /api/pay/webhook`; configure that
-URL in your IntaSend webhook settings if you want provider callbacks to prompt
-an immediate status refresh. The callback body is never treated as proof of
-payment: the server checks the invoice directly with IntaSend before updating
-the order.
-
-Deploy `INTASEND_SECRET_KEY`, `INTASEND_PUBLISHABLE_KEY`,
-`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as
-server-side environment variables in production. Do not expose the secret or
-service-role keys to the browser.
+with a valid Kenyan M-PESA number. Checkout creates a pending Supabase order,
+then asks `paystack-charge` to send the M-PESA prompt. The browser only reports
+success after `paystack-status` observes the verified webhook update.

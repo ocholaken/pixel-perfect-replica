@@ -1,1 +1,4 @@
-project_id = "afzvcqtqyvendrqsqzbd"
+project_id = "gnnmczzhfwwmxkswcefj"
+
+[functions.paystack-webhook]
+verify_jwt = false

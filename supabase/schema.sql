@@ -30,6 +30,8 @@ create table if not exists public.orders (
   reference text not null unique,
   user_id uuid references auth.users(id),
   customer_id uuid references public.customers(id),
+  customer_name text,
+  email text,
   user_name text,
   user_email text,
   phone text,
@@ -42,10 +44,16 @@ create table if not exists public.orders (
   items jsonb not null default '[]'::jsonb,
   subtotal numeric(12,2) not null default 0,
   total_price numeric(12,2),
+  total_kes numeric(12,2),
   payment_method text not null default 'mpesa',
   payment_status text not null default 'pending',
   payment_invoice_id text,
   payment_api_ref text,
+  paystack_reference text,
+  channel text,
+  amount bigint,
+  paid_at timestamptz,
+  payment_failure_reason text,
   status text not null default 'pending',
   created_at timestamptz not null default now()
 );
@@ -80,6 +88,8 @@ create table if not exists public.cake_orders (
 
 alter table public.orders
   add column if not exists user_id uuid references auth.users(id),
+  add column if not exists customer_name text,
+  add column if not exists email text,
   add column if not exists user_name text,
   add column if not exists user_email text,
   add column if not exists reference text,
@@ -93,10 +103,16 @@ alter table public.orders
   add column if not exists items jsonb not null default '[]'::jsonb,
   add column if not exists subtotal numeric(12,2) not null default 0,
   add column if not exists total_price numeric(12,2),
+  add column if not exists total_kes numeric(12,2),
   add column if not exists payment_method text not null default 'mpesa',
   add column if not exists payment_status text not null default 'pending',
   add column if not exists payment_invoice_id text,
-  add column if not exists payment_api_ref text;
+  add column if not exists payment_api_ref text,
+  add column if not exists paystack_reference text,
+  add column if not exists channel text,
+  add column if not exists amount bigint,
+  add column if not exists paid_at timestamptz,
+  add column if not exists payment_failure_reason text;
 
 create unique index if not exists orders_reference_key
   on public.orders (reference) where reference is not null;
@@ -104,6 +120,8 @@ create unique index if not exists orders_payment_invoice_id_key
   on public.orders (payment_invoice_id) where payment_invoice_id is not null;
 create unique index if not exists orders_payment_api_ref_key
   on public.orders (payment_api_ref) where payment_api_ref is not null;
+create unique index if not exists orders_paystack_reference_key
+  on public.orders (paystack_reference) where paystack_reference is not null;
 
 alter table public.cake_orders add column if not exists tiers integer not null default 1;
 alter table public.cake_orders add column if not exists number_of_tiers integer not null default 1;
@@ -120,25 +138,66 @@ create policy "Allow all customers" on public.customers for all using (true) wit
 drop policy if exists "Allow all orders" on public.orders;
 drop policy if exists "Customers create own orders" on public.orders;
 drop policy if exists "Customers can create unpaid orders" on public.orders;
+drop policy if exists "Public can create pending orders" on public.orders;
 drop policy if exists "Customers and admins can read orders" on public.orders;
 drop policy if exists "Admins can update orders" on public.orders;
-create policy "Customers can create unpaid orders" on public.orders
+create policy "Public can create pending orders" on public.orders
   for insert to anon, authenticated
   with check (
-    payment_status = 'pending'
-    and status = 'pending'
-    and payment_invoice_id is null
-    and subtotal > 0
+    status = 'pending'
+    and payment_status = 'pending'
+    and customer_name is not null
+    and length(trim(customer_name)) > 0
+    and email is not null
+    and length(trim(email)) > 0
+    and phone is not null
+    and total_kes > 0
+    and paystack_reference is null
+    and channel is null
+    and (amount is null or amount = 0)
+    and paid_at is null
+    and payment_failure_reason is null
   );
 create policy "Customers and admins can read orders" on public.orders
   for select to authenticated
   using (
-    user_email = (auth.jwt() ->> 'email')
+    email = (auth.jwt() ->> 'email')
     or exists (
       select 1 from public.profiles p
       where p.id = auth.uid() and p.role = 'admin'
     )
   );
+
+create or replace function public.prevent_client_order_payment_update()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public, auth
+as $$
+begin
+  if coalesce(auth.role(), '') <> 'service_role'
+    and (
+      new.status = 'paid'
+      or (old.status = 'paid' and new.status is distinct from old.status)
+      or new.payment_status is distinct from old.payment_status
+      or new.paystack_reference is distinct from old.paystack_reference
+      or new.channel is distinct from old.channel
+      or new.amount is distinct from old.amount
+      or new.paid_at is distinct from old.paid_at
+      or new.payment_failure_reason is distinct from old.payment_failure_reason
+    )
+  then
+    raise exception 'Only the payment service can update payment fields';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists prevent_client_order_payment_update on public.orders;
+create trigger prevent_client_order_payment_update
+  before update on public.orders
+  for each row execute function public.prevent_client_order_payment_update();
 create policy "Admins can update orders" on public.orders
   for update to authenticated
   using (

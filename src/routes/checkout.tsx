@@ -15,6 +15,7 @@ import {
 } from "../lib/payment-messages";
 import { supabase } from "../lib/supabase";
 import { sendOrderNotifications } from "../lib/orderNotifications.functions";
+import { CustomerAccessGate } from "../components/CustomerAccessGate";
 
 export const Route = createFileRoute("/checkout")({ component: Checkout });
 
@@ -48,7 +49,7 @@ function PaymentNotice({ message }: { message: PaymentMessageKey }) {
 
 function Checkout() {
   const { cart, total, setTopperName, clear } = useCart();
-  const { user } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const sendOrderNotificationsFn = useServerFn(sendOrderNotifications);
   const [loading, setLoading] = useState(false);
@@ -61,6 +62,15 @@ function Checkout() {
   >(null);
   const [pendingOrderId, setPendingOrderId] = useState("");
   const [pendingReference, setPendingReference] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+
+  useEffect(() => {
+    if (!user) return;
+    setCustomerName(profile?.full_name || String(user.user_metadata?.full_name ?? ""));
+    setCustomerEmail(user.email ?? "");
+    setPhone(profile?.phone ?? "");
+  }, [profile?.full_name, profile?.phone, user, user?.email, user?.id, user?.user_metadata]);
 
   useEffect(() => {
     try {
@@ -199,6 +209,10 @@ function Checkout() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!user) {
+      void navigate({ to: "/login", state: { from: { pathname: "/checkout" } } });
+      return;
+    }
     const data = new FormData(event.currentTarget);
     const name = String(data.get("name") || "").trim() || "Sweet Serenity Customer";
     const mpesaPhone = normalizeMpesaPhone(phone);
@@ -248,6 +262,7 @@ function Checkout() {
       const { error: orderError } = await supabase.from("orders").insert({
         id: orderId,
         reference,
+        user_id: user.id,
         customer_name: name,
         email: orderEmail,
         total_kes: total,
@@ -422,11 +437,32 @@ function Checkout() {
       </section>
     );
 
+  if (authLoading)
+    return (
+      <section className="grid min-h-[50vh] place-items-center bg-[#FFF8F0] px-4 text-[#756858]">
+        <div className="text-center">
+          <div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-[#C9A86A] border-t-transparent" />
+          <p className="mt-4 text-sm">Preparing your secure checkout...</p>
+        </div>
+      </section>
+    );
+
   if (!cart.length)
     return (
       <section className="section empty">
         <h1 className="page-title">Nothing to check out</h1>
       </section>
+    );
+
+  if (!user)
+    return (
+      <CustomerAccessGate
+        title="Your celebration is just one step away"
+        description="Sign in to your SweetSerenity account or create one for free. Your selected cakes stay safely in your cart, and you’ll return here to complete checkout."
+        returnTo="/checkout"
+        backTo="/cart"
+        backLabel="Review your cart"
+      />
     );
 
   return (
@@ -438,7 +474,13 @@ function Checkout() {
           <div className="form-grid">
             <label className="full">
               Full name
-              <input required name="name" className="form-control" />
+              <input
+                required
+                name="name"
+                className="form-control"
+                value={customerName}
+                onChange={(event) => setCustomerName(event.target.value)}
+              />
             </label>
             <label>
               Phone number
@@ -462,7 +504,14 @@ function Checkout() {
             </label>
             <label>
               Email address
-              <input required name="email" type="email" className="form-control" />
+              <input
+                required
+                name="email"
+                type="email"
+                className="form-control"
+                value={customerEmail}
+                readOnly
+              />
             </label>
             <label>
               Fulfilment

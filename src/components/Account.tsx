@@ -5,12 +5,14 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { supabase } from "../lib/supabaseClient";
 import { isAdmin } from "../lib/admin";
+import { clearAuthReturnPath, getAuthReturnPath } from "../lib/auth-return";
 export function Account() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const location = useRouterState({ select: (state) => state.location });
   const from = (location.state as { from?: { pathname?: string; href?: string } } | undefined)?.from;
+  const returnPath = getAuthReturnPath(from);
   const signupSuccess = (location.state as { signupSuccess?: boolean } | undefined)?.signupSuccess;
   const [authError, setAuthError] = useState("");
   const [emailValue, setEmailValue] = useState("");
@@ -23,10 +25,12 @@ export function Account() {
     if (search.verified !== true && search.verified !== "true") return;
     const email = String(emailValue || sessionStorage.getItem("pendingEmail") || "").trim().toLowerCase();
     const timer = window.setTimeout(() => {
-      navigate({ to: isAdmin(email) ? "/admin" : "/" });
+      const destination = isAdmin(email) ? "/admin" : getAuthReturnPath(from);
+      clearAuthReturnPath();
+      window.location.assign(destination);
     }, 1500);
     return () => window.clearTimeout(timer);
-  }, [emailValue, navigate, search.verified]);
+  }, [emailValue, from, search.verified]);
 
   const signIn = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -67,6 +71,7 @@ export function Account() {
       const welcomeMessage = firstSweetSerenityLogin
         ? `Welcome to Sweet Serenity${profile?.full_name ? `, ${profile.full_name.split(/\s+/)[0]}` : ""}!`
         : "Welcome back to Sweet Serenity!";
+      const destination = profile?.role === "admin" || isAdmin(authData.user.email) ? "/admin" : returnPath;
       toast.success(welcomeMessage);
       setLoginSuccess(`${welcomeMessage} Redirecting to your sweetserenity...`);
       document.body.style.opacity = "1";
@@ -74,9 +79,8 @@ export function Account() {
         document.body.style.opacity = "0";
       }, 50);
       window.setTimeout(() => {
-        if (profile?.role === "admin" || isAdmin(authData.user.email)) window.location.href = "/admin";
-        else if (from?.pathname || from?.href) window.location.href = from.pathname || from.href || "/account";
-        else window.location.href = "/account";
+        clearAuthReturnPath();
+        window.location.assign(destination);
       }, 800);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Unknown error";
@@ -109,10 +113,10 @@ export function Account() {
         {(search.exists === true || search.exists === "true") && <div className="mt-6 rounded-[14px] border border-[#e8d5b5] bg-[#fefaf3] px-4 py-3 text-center text-sm font-medium text-black" role="status">This email already has an account. Please login.</div>}
         {(search.reset === true || search.reset === "true") && <div className="mt-6 rounded-[14px] border border-green-200 bg-green-50 px-4 py-3 text-center text-sm font-medium text-green-700" role="status">Password reset successfully. Please login.</div>}
         {signupSuccess && <div className="mt-6 rounded-[14px] border border-[#e8d5b5] bg-[#fefaf3] px-4 py-3 text-center text-sm font-medium text-black" role="status">Account created successfully. You can now sign in.</div>}
-        {created && <div className="mt-6 rounded-[14px] border border-green-200 bg-green-50 px-4 py-3 text-center text-sm font-medium text-green-700" role="status">Account created! Please login.</div>}
+        {created && <div className="mt-6 rounded-[14px] border border-green-200 bg-green-50 px-4 py-3 text-center text-sm font-medium text-green-700" role="status">Your account is ready. If email verification is requested, verify your address, then sign in and we’ll return you to your saved order.</div>}
         {loginSuccess && <div className="mt-6 rounded-[14px] border border-green-200 bg-green-50 px-4 py-3 text-center text-sm font-medium text-green-700" role="status">{loginSuccess}</div>}
         {authError && <div className="mt-6 rounded-[14px] border border-[#e8d5b5] bg-[#fefaf3] px-4 py-3 text-center text-sm text-black" role="alert">{authError}</div>}
-        {authError && <Link to="/signup" className="block mt-3 text-center text-[13px] font-medium text-[#c9a86a] underline underline-offset-4">Create new sweetserenity account</Link>}
+        {authError && <Link to="/signup" state={{ from: { pathname: returnPath } }} className="block mt-3 text-center text-[13px] font-medium text-[#c9a86a] underline underline-offset-4">Create new sweetserenity account</Link>}
 
         <div className="mt-8 space-y-5">
           <div>
@@ -132,7 +136,7 @@ export function Account() {
           </div>
           <button type="submit" disabled={loading} className="w-full bg-gradient-to-b from-[#d4b77a] to-[#c9a86a] hover:from-[#c9a86a] hover:to-[#b8955a] text-white font-serif text-[15px] tracking-[0.15em] py-[15px] rounded-[14px] shadow-[0_10px_25px_rgba(201,168,106,0.35)] transition-all duration-300 hover:-translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-70">{loading ? "SIGNING IN..." : "SIGN IN"}</button>
           <div className="flex items-center gap-4 py-2"><div className="h-[1px] flex-1 bg-[#e8d5b5]" /><span className="text-[12px] tracking-widest text-gray-400">OR</span><div className="h-[1px] flex-1 bg-[#e8d5b5]" /></div>
-          <p className="text-center text-[14px] text-black"><span className="font-medium">New to Sweet Serenity?</span><br /><Link to="/signup" className="font-medium text-[#c9a86a] underline decoration-[#c9a86a] underline-offset-4">Create an sweetserenity account</Link></p>
+          <p className="text-center text-[14px] text-black"><span className="font-medium">New to Sweet Serenity?</span><br /><Link to="/signup" state={{ from: { pathname: returnPath } }} className="font-medium text-[#c9a86a] underline decoration-[#c9a86a] underline-offset-4">Create an sweetserenity account</Link></p>
         </div>
       </motion.form>
     </main>

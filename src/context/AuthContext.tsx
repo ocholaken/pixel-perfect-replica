@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabaseClient";
 
-type Profile = { role?: string | null; full_name?: string | null };
+type Profile = { role?: string | null; full_name?: string | null; phone?: string | null };
 type AuthContextValue = {
   user: User | null;
   profile: Profile | null;
@@ -30,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const { data, error } = await supabase
         .from("profiles")
-        .select("role, full_name")
+        .select("role, full_name, phone")
         .eq("id", currentUser.id)
         .maybeSingle();
       if (error) throw error;

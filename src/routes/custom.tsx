@@ -1,9 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { CalendarDays, Clock3, Gift, Loader2, MapPin, Palette, Sparkles } from "lucide-react";
 import { FormEvent, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { CAKE_FLAVOURS } from "../data/flavours";
 import { supabase } from "../lib/supabaseClient";
+import { useAuth } from "../context/AuthContext";
+import { CustomerAccessGate } from "../components/CustomerAccessGate";
 
 export const Route = createFileRoute("/custom")({ component: Custom });
 
@@ -33,6 +35,8 @@ const TIERS = ["1", "2", "3", "4"];
 const FROSTINGS = ["Buttercream", "Fondant", "Cream cheese"];
 
 function Custom() {
+  const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
   const [size, setSize] = useState("");
   const [sizeError, setSizeError] = useState("");
   const [tiers, setTiers] = useState("1");
@@ -50,6 +54,10 @@ function Custom() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!user) {
+      void navigate({ to: "/login", state: { from: { pathname: "/custom" } } });
+      return;
+    }
     if (!selectedSize) {
       setSizeError("Kindly select a cake size in Kg to continue.");
       toast.error("Kindly select a cake size in Kg to continue.");
@@ -87,6 +95,26 @@ function Custom() {
     setSubmitted(true);
     toast.success("Your custom cake request is with our sweetserenity.");
   };
+
+  if (authLoading) {
+    return (
+      <main className="grid min-h-[50vh] place-items-center bg-[#FFF8F0] px-4 text-sm text-[#756858]">
+        Confirming your account access...
+      </main>
+    );
+  }
+
+  if (!user) {
+    return (
+      <CustomerAccessGate
+        title="Create your bespoke cake commission"
+        description="Sign in to your SweetSerenity account or create one for free to begin a private cake consultation with our master bakers."
+        returnTo="/custom"
+        backTo="/shop"
+        backLabel="Explore the cake collection"
+      />
+    );
+  }
 
   return (
     <main className="min-h-screen bg-[#FFF8F0] text-[#2B2118]">

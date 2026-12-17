@@ -3,6 +3,7 @@ import { Eye, EyeOff, Lock, Mail, Phone, User } from "lucide-react";
 import { FormEvent, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "../lib/supabaseClient";
+import { clearAuthReturnPath, getAuthReturnPath, saveAuthReturnPath } from "../lib/auth-return";
 
 export const Route = createFileRoute("/signup")({ component: SignUp });
 
@@ -22,6 +23,7 @@ function SignUp() {
   const navigate = useNavigate();
   const location = useRouterState({ select: (state) => state.location });
   const from = (location.state as { from?: { pathname?: string; href?: string } } | undefined)?.from;
+  const returnPath = getAuthReturnPath(from);
   const strength = useMemo(() => {
     let score = 0;
     if (password.length >= 8) score++;
@@ -91,7 +93,15 @@ function SignUp() {
         const notice = "This email already has an account. Please login instead.";
         setAuthNotice({ kind: "error", message: notice, login: true });
         toast.error(notice);
-        window.setTimeout(() => navigate({ to: "/login", search: { exists: true } }), 1200);
+        window.setTimeout(
+          () =>
+            navigate({
+              to: "/login",
+              search: { exists: true },
+              state: { from: { pathname: returnPath } },
+            }),
+          1200,
+        );
         return;
       }
 
@@ -111,10 +121,23 @@ function SignUp() {
         if (profileError) console.error("Profile creation failed:", profileError);
       }
 
+      if (data.session) {
+        sessionStorage.setItem("ss-login-greeting", "first");
+        clearAuthReturnPath();
+        toast.success("Welcome to Sweet Serenity. Your saved order is ready.");
+        window.location.assign(returnPath);
+        return;
+      }
+
+      saveAuthReturnPath(returnPath);
       sessionStorage.setItem("pendingEmail", cleanEmail);
       sessionStorage.setItem("pendingName", cleanName);
-      toast.success("Account created! Please login.");
-      navigate({ to: "/login", search: { created: true } });
+      toast.success("Account created. Please verify your email if prompted, then sign in to continue.");
+      navigate({
+        to: "/login",
+        search: { created: true },
+        state: { from: { pathname: returnPath } },
+      });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Unknown error";
       setAuthNotice({ kind: "error", message: `Error: ${message}` });
@@ -150,7 +173,7 @@ function SignUp() {
         <p className="text-center text-[14px] text-[#6b6b6b] mt-3">Create your account for a sweeter experience</p>
         <div className="mx-auto mt-5 w-16 h-px bg-[#c9a86a]/50" />
 
-        {authNotice && <div className="mt-6 rounded-[14px] border border-[#e8d5b5] bg-[#fefaf3] px-4 py-3 text-center text-sm text-black" role="alert"><p>{authNotice.message}</p>{authNotice.login && <Link to="/account" className="inline-block mt-3 font-medium text-[#c9a86a] underline underline-offset-4">Go to Login</Link>}</div>}
+        {authNotice && <div className="mt-6 rounded-[14px] border border-[#e8d5b5] bg-[#fefaf3] px-4 py-3 text-center text-sm text-black" role="alert"><p>{authNotice.message}</p>{authNotice.login && <Link to="/login" state={{ from: { pathname: returnPath } }} className="inline-block mt-3 font-medium text-[#c9a86a] underline underline-offset-4">Go to Login</Link>}</div>}
         <div className="mt-8 grid gap-5 sm:grid-cols-2">
           <label className="sm:col-span-2">
             <span className="block text-center text-[11px] tracking-[0.15em] font-bold text-black uppercase mb-2.5">Full Name</span>
@@ -181,7 +204,7 @@ function SignUp() {
           </label>
         </div>
         <button className="mt-7 w-full h-[52px] rounded-full bg-[#c9a86a] text-white font-serif text-[15px] tracking-[0.15em] shadow-[0_10px_25px_rgba(201,168,106,0.35)] transition-all duration-300 hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-70" disabled={loading} type="submit">{loading ? "CREATING ACCOUNT..." : "CREATE ACCOUNT"}</button>
-        <p className="mt-6 text-center text-[14px] text-black">Already have an account? <Link to="/account" className="font-medium text-[#c9a86a] underline decoration-[#c9a86a] underline-offset-4">Sign In</Link></p>
+        <p className="mt-6 text-center text-[14px] text-black">Already have an account? <Link to="/login" state={{ from: { pathname: returnPath } }} className="font-medium text-[#c9a86a] underline decoration-[#c9a86a] underline-offset-4">Sign In</Link></p>
       </form>
     </main>
   );

@@ -51,6 +51,16 @@ function AccountPage() {
   });
 
   useEffect(() => {
+    if (!loading && !user) {
+      void navigate({
+        to: "/login",
+        state: { from: { pathname: "/account" } },
+        replace: true,
+      });
+    }
+  }, [loading, navigate, user]);
+
+  useEffect(() => {
     if (!loginGreeting) return;
     if (loginGreeting === "first") {
       toast.success("Welcome to Sweet Serenity!", {
@@ -105,10 +115,6 @@ function AccountPage() {
     [orders],
   );
 
-  if (!loading && !user) {
-    window.location.href = "/login";
-  }
-
   if (loading) {
     return (
       <main className="min-h-screen bg-[#FFF8F0] px-4 py-10">
@@ -134,7 +140,11 @@ function AccountPage() {
   }
 
   if (!user) {
-    return <div className="min-h-screen bg-[#FFF8F0]" />;
+    return (
+      <main className="grid min-h-[50vh] place-items-center bg-[#FFF8F0] px-4 text-sm text-[#756858]">
+        Opening your secure account sign-in...
+      </main>
+    );
   }
 
   const firstName = profile?.full_name?.trim().split(/\s+/)[0] || user.user_metadata?.full_name?.split(/\s+/)[0] || "Member";

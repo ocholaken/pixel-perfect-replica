@@ -144,6 +144,13 @@ export const Route = createFileRoute("/admin")({ component: Admin });
           if(updateError){setOrders(previous);toast.error("The order could not be updated. Please try again.");console.error(updateError);return;}
           toast.success(status==="confirmed" ? "Order confirmed" : "Order rejected");
         };
+        const deleteOrder = async (id:string) => {
+          if (!window.confirm("Permanently delete this order? This action cannot be undone.")) return;
+          const {error:deleteError}=await supabase.from("orders").delete().eq("id",id);
+          if(deleteError){toast.error("The order could not be deleted. Please try again.");console.error(deleteError);return;}
+          setOrders(current=>current.filter(order=>order.id!==id));
+          toast.success("Order permanently deleted");
+        };
         const setContactRead = async (id:string,read:boolean) => {
           setContacts(current=>current.map(contact=>contact.id===id?{...contact,read}:contact));
           const {error:updateError}=await supabase.from("messages").update({status: read ? "read" : "unread"}).eq("id",id);
@@ -166,10 +173,153 @@ export const Route = createFileRoute("/admin")({ component: Admin });
         const StatusBadge=({status}:{status:string})=>{const style=status==="confirmed"?"bg-[#c9a86a]/15 text-[#7c5c25]":status==="rejected"?"bg-red-50 text-red-600":"bg-[#fefaf3] text-[#7c5c25]";return <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${style}`}><i className={`h-1.5 w-1.5 rounded-full ${status==="confirmed"?"bg-green-600":status==="rejected"?"bg-red-500":"bg-[#c9a86a]"}`}/>{status}</span>};
         const KPI=({label,value,detail,icon:Icon}:{label:string,value:string,detail:string,icon:any})=><div className="rounded-[20px] border border-[#e8d5b5] bg-white p-5 shadow-[0_20px_60px_rgba(201,168,106,.12)]"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.16em] text-black/60">{label}</p><p className="mt-3 font-serif text-3xl text-black">{value}</p><p className="mt-2 text-xs text-black/50">{detail}</p></div><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#fefaf3] text-[#c9a86a]"><Icon size={20}/></span></div></div>;
 
-        const OrdersView=()=> <div className="rounded-[24px] border border-[#e8d5b5] bg-white p-4 shadow-[0_20px_60px_rgba(201,168,106,.12)] sm:p-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-serif text-2xl text-black">Order SweetSerenity</p><p className="mt-1 text-sm text-black/50">{filteredOrders.length} creations</p></div><div className="flex gap-2"><input value={search} onChange={e=>setSearch(e.target.value)} className="min-w-0 flex-1 rounded-full border border-[#e8d5b5] bg-[#fefaf3] px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#c9a86a]/30 sm:w-52" placeholder="Search orders"/><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)} className="rounded-full border border-[#e8d5b5] bg-white px-3 py-2 text-sm"><option value="all">All</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="rejected">Rejected</option></select></div></div>
-          {loading?<div className="mt-6 space-y-3">{[1,2,3].map(i=><div key={i} className="h-16 animate-pulse rounded-2xl bg-[#fefaf3]"/>)}</div>:filteredOrders.length===0?<div className="py-16 text-center"><PackageCheck className="mx-auto text-[#c9a86a]" size={38}/><p className="mt-3 font-serif text-xl">No orders yet - SweetSerenity awaits</p></div>:<><div className="mt-6 hidden overflow-x-auto md:block"><table className="w-full min-w-[760px] border-collapse text-left text-sm"><thead><tr className="border-b border-[#e8d5b5] text-xs uppercase tracking-widest text-black/50"><th className="px-3 py-4">Client</th><th className="px-3 py-4">Cake</th><th className="px-3 py-4">Qty</th><th className="px-3 py-4">Total</th><th className="px-3 py-4">Delivery</th><th className="px-3 py-4">Status</th><th className="px-3 py-4">Actions</th></tr></thead><tbody>{filteredOrders.map(order=><tr key={order.id} className="border-b border-[#e8d5b5]/70"><td className="px-3 py-4">{orderEmail(order)||"Guest"}</td><td className="px-3 py-4"><strong>{orderName(order)}</strong><div className="text-xs text-black/50">{orderType(order)}</div></td><td className="px-3 py-4">{order.quantity||1}</td><td className="px-3 py-4 font-semibold">{currency(orderTotal(order))}</td><td className="px-3 py-4">{orderDateValue(order)||"—"}</td><td className="px-3 py-4"><StatusBadge status={order.status}/></td><td className="px-3 py-4"><div className="flex gap-2"><button onClick={()=>updateStatus(order.id,"confirmed")} aria-label="Confirm order" className="rounded-full bg-green-600 px-3 py-2 text-xs font-semibold text-white"><CheckCircle2 size={14}/></button><button onClick={()=>updateStatus(order.id,"rejected")} aria-label="Reject order" className="rounded-full bg-red-500 px-3 py-2 text-xs font-semibold text-white"><XCircle size={14}/></button></div></td></tr>)}</tbody></table></div><div className="mt-6 grid gap-3 md:hidden">{filteredOrders.map(order=><article key={order.id} className="rounded-[18px] border border-[#e8d5b5] bg-[#fefaf3] p-4"><div className="flex justify-between gap-3"><div><strong>{orderName(order)}</strong><p className="break-all text-xs text-black/50">{orderEmail(order)}</p></div><StatusBadge status={order.status}/></div><div className="mt-4 grid grid-cols-2 gap-2 text-sm"><span>Qty: {order.quantity||1}</span><strong>{currency(orderTotal(order))}</strong><span className="col-span-2 text-black/50">Delivery: {orderDateValue(order)||"—"}</span></div><div className="mt-4 flex gap-2"><button onClick={()=>updateStatus(order.id,"confirmed")} className="flex-1 rounded-full bg-green-600 px-3 py-2.5 text-xs font-semibold text-white">Confirm</button><button onClick={()=>updateStatus(order.id,"rejected")} className="flex-1 rounded-full bg-red-500 px-3 py-2.5 text-xs font-semibold text-white">Reject</button></div></article>)}</div></>}
-        </div>;
+        const OrdersView = () => (
+          <div className="rounded-[24px] border border-[#e8d5b5] bg-white p-4 shadow-[0_20px_60px_rgba(201,168,106,.12)] sm:p-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-serif text-2xl text-black">Order SweetSerenity</p>
+                <p className="mt-1 text-sm text-black/50">{filteredOrders.length} creations</p>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="min-w-0 flex-1 rounded-full border border-[#e8d5b5] bg-[#fefaf3] px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#c9a86a]/30 sm:w-52"
+                  placeholder="Search orders"
+                />
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="rounded-full border border-[#e8d5b5] bg-white px-3 py-2 text-sm"
+                >
+                  <option value="all">All</option>
+                  <option value="pending">Pending</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+            </div>
+            {loading ? (
+              <div className="mt-6 space-y-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-16 animate-pulse rounded-2xl bg-[#fefaf3]" />
+                ))}
+              </div>
+            ) : filteredOrders.length === 0 ? (
+              <div className="py-16 text-center">
+                <PackageCheck className="mx-auto text-[#c9a86a]" size={38} />
+                <p className="mt-3 font-serif text-xl">No orders yet - SweetSerenity awaits</p>
+              </div>
+            ) : (
+              <>
+                <div className="mt-6 hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-[#e8d5b5] text-xs uppercase tracking-widest text-black/50">
+                        <th className="px-3 py-4">Client</th>
+                        <th className="px-3 py-4">Cake</th>
+                        <th className="px-3 py-4">Qty</th>
+                        <th className="px-3 py-4">Total</th>
+                        <th className="px-3 py-4">Delivery</th>
+                        <th className="px-3 py-4">Status</th>
+                        <th className="px-3 py-4">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredOrders.map((order) => (
+                        <tr key={order.id} className="border-b border-[#e8d5b5]/70">
+                          <td className="px-3 py-4">{orderEmail(order) || "Guest"}</td>
+                          <td className="px-3 py-4">
+                            <strong>{orderName(order)}</strong>
+                            <div className="text-xs text-black/50">{orderType(order)}</div>
+                          </td>
+                          <td className="px-3 py-4">{order.quantity || 1}</td>
+                          <td className="px-3 py-4 font-semibold">{currency(orderTotal(order))}</td>
+                          <td className="px-3 py-4">{orderDateValue(order) || "—"}</td>
+                          <td className="px-3 py-4">
+                            <StatusBadge status={order.status} />
+                          </td>
+                          <td className="px-3 py-4">
+                            <div className="flex gap-2">
+                              <button
+                                onClick={() => updateStatus(order.id, "confirmed")}
+                                aria-label="Confirm order"
+                                className="rounded-full bg-green-600 px-3 py-2 text-xs font-semibold text-white"
+                              >
+                                <CheckCircle2 size={14} />
+                              </button>
+                              <button
+                                onClick={() => updateStatus(order.id, "rejected")}
+                                aria-label="Reject order"
+                                className="rounded-full bg-red-500 px-3 py-2 text-xs font-semibold text-white"
+                              >
+                                <XCircle size={14} />
+                              </button>
+                              <button
+                                onClick={() => void deleteOrder(order.id)}
+                                aria-label="Delete order"
+                                title="Delete order"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:border-red-300 hover:bg-red-100"
+                              >
+                                <Trash2 size={14} />
+                                Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="mt-6 grid gap-3 md:hidden">
+                  {filteredOrders.map((order) => (
+                    <article
+                      key={order.id}
+                      className="rounded-[18px] border border-[#e8d5b5] bg-[#fefaf3] p-4"
+                    >
+                      <div className="flex justify-between gap-3">
+                        <div>
+                          <strong>{orderName(order)}</strong>
+                          <p className="break-all text-xs text-black/50">{orderEmail(order)}</p>
+                        </div>
+                        <StatusBadge status={order.status} />
+                      </div>
+                      <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
+                        <span>Qty: {order.quantity || 1}</span>
+                        <strong>{currency(orderTotal(order))}</strong>
+                        <span className="col-span-2 text-black/50">
+                          Delivery: {orderDateValue(order) || "—"}
+                        </span>
+                      </div>
+                      <div className="mt-4 flex gap-2">
+                        <button
+                          onClick={() => updateStatus(order.id, "confirmed")}
+                          className="flex-1 rounded-full bg-green-600 px-3 py-2.5 text-xs font-semibold text-white"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          onClick={() => updateStatus(order.id, "rejected")}
+                          className="flex-1 rounded-full bg-red-500 px-3 py-2.5 text-xs font-semibold text-white"
+                        >
+                          Reject
+                        </button>
+                        <button
+                          onClick={() => void deleteOrder(order.id)}
+                          aria-label="Delete order"
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-semibold text-red-700 transition hover:border-red-300 hover:bg-red-100"
+                        >
+                          <Trash2 size={14} />
+                          Delete
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        );
 
         const MessagesView=()=> <div className="rounded-[24px] border border-[#e8d5b5] bg-white p-4 shadow-[0_20px_60px_rgba(201,168,106,.12)] sm:p-6"><div className="flex items-center justify-between"><div><p className="font-serif text-2xl">SweetSerenity Messages</p><p className="text-sm text-black/50">{unread} unread</p></div><Bell className={unread?"text-[#c9a86a]":"text-black/30"} size={22}/></div>{contacts.length===0?<p className="py-16 text-center text-black/50">No messages yet - your guests will appear here.</p>:<div className="mt-6 space-y-3">{contacts.map(contact=><article key={contact.id} className={`min-w-0 rounded-[18px] border p-4 ${contact.read?"border-[#e8d5b5]":"border-[#c9a86a] bg-[#fefaf3]"}`}><div className="flex flex-col gap-3 sm:flex-row sm:justify-between"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong>{contact.name}</strong><span className={`text-xs ${contact.read?"text-black/40":"text-[#c9a86a]"}`}>{contact.read?"Read":"Unread"}</span></div><p className="break-all text-sm text-black/50">{contact.email}</p></div><div className="flex shrink-0 gap-2"><button onClick={()=>setContactRead(contact.id,!contact.read)} className="rounded-full border border-[#e8d5b5] px-3 py-2 text-xs">{contact.read?"Mark unread":"Mark read"}</button><button onClick={()=>deleteContact(contact.id)} aria-label="Delete message" className="grid h-9 w-9 place-items-center rounded-full bg-red-50 text-red-500"><Trash2 size={16}/></button></div></div><button className="mt-3 max-w-full text-left text-sm leading-6 break-words" onClick={()=>setExpandedMessage(expandedMessage===contact.id?null:contact.id)}>{expandedMessage===contact.id?contact.message:contact.message.length>120?`${contact.message.slice(0,120)}…`:`${contact.message}`}</button><p className="mt-2 text-xs text-black/40">{new Date(contact.created_at).toLocaleString()}</p></article>)}</div>}</div>;
         return <div className="min-h-screen bg-[#fefaf3] text-black">

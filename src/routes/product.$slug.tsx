@@ -356,10 +356,12 @@ function ProductPage() {
             </button>
             <button
               type="button"
-              disabled={effectiveKg === undefined || selectedPrice === undefined}
               className="btn btn-primary"
               onClick={() => {
-                if (effectiveKg === undefined || selectedPrice === undefined) return;
+                if (effectiveKg === undefined || selectedPrice === undefined) {
+                  toast.error("Please select or enter a valid cake size before continuing.");
+                  return;
+                }
                 const pricing = getCakePricing(
                   product.slug,
                   product.price,

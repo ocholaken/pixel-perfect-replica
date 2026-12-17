@@ -403,13 +403,14 @@ function Shop() {
                   <Link
                     to="/cart"
                     onClick={(event) => {
-                      if (effectiveKg === undefined) {
+                      if (effectiveKg === undefined || selectedPrice === undefined) {
                         event.preventDefault();
+                        toast.error("Please select or enter a valid cake size before continuing.");
                         return;
                       }
                       addCake(selected, quantity, effectiveKg, selectedFlavour);
                     }}
-                    className={`rounded-full bg-[#C9A86A] px-5 py-3 text-center text-sm font-bold text-white ${effectiveKg === undefined ? "pointer-events-none opacity-50" : ""}`}
+                    className="rounded-full bg-[#C9A86A] px-5 py-3 text-center text-sm font-bold text-white"
                   >
                     Order Now
                   </Link>

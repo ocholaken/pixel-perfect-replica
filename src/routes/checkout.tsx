@@ -54,6 +54,8 @@ function Checkout() {
   const [loading, setLoading] = useState(false);
   const [paymentNotice, setPaymentNotice] = useState<PaymentMessageKey | null>(null);
   const [phone, setPhone] = useState("");
+  const [fulfilment, setFulfilment] = useState("Delivery");
+  const [deliveryLocation, setDeliveryLocation] = useState("");
   const [paymentState, setPaymentState] = useState<
     "processing" | "sent" | "uncertain" | "success" | "failed" | null
   >(null);
@@ -464,14 +466,41 @@ function Checkout() {
             </label>
             <label>
               Fulfilment
-              <select className="form-control" name="fulfilment">
+              <select
+                className="form-control"
+                name="fulfilment"
+                value={fulfilment}
+                onChange={(event) => {
+                  setFulfilment(event.target.value);
+                  if (event.target.value !== "Delivery") setDeliveryLocation("");
+                }}
+              >
                 <option>Delivery</option>
                 <option>Collection</option>
               </select>
             </label>
             <label>
               Delivery location
-              <input name="location" className="form-control" />
+              <input
+                name="location"
+                className="form-control disabled:cursor-not-allowed disabled:bg-[#f5f2ec] disabled:text-[#a39a8b]"
+                value={deliveryLocation}
+                onChange={(event) => setDeliveryLocation(event.target.value)}
+                placeholder={fulfilment === "Delivery" ? "Enter the delivery address or area" : ""}
+                disabled={fulfilment !== "Delivery"}
+              />
+              {fulfilment === "Delivery" && (
+                <span className="mt-2 block rounded-xl border border-[#e8d5b5] bg-[#fefaf3] px-3 py-2.5 text-xs leading-5 text-[#756858]">
+                  <strong className="block text-[#80601F]">Delivery fee notice</strong>
+                  Transport charges depend on your delivery location and travel distance (km).
+                  Our team will confirm the fee before finalising your order.
+                </span>
+              )}
+              {fulfilment === "Collection" && (
+                <span className="mt-1 block text-xs text-[#756858]">
+                  A location is not needed for collection.
+                </span>
+              )}
             </label>
             <label className="full">
               Preferred date

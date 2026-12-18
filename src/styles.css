@@ -173,3 +173,24 @@ html.lenis body {
     animation: none;
   }
 }
+
+/* FIX: Disable Lenis on touch / mobile - use normal scrolling */
+@media (hover: none), (pointer: coarse) {
+  html.lenis,
+  html.lenis body {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+  .lenis.lenis-stopped {
+    overflow: visible !important;
+  }
+}
+
+/* FIX: Never lock the page */
+html, body {
+  overflow-x: hidden;
+  overflow-y: auto !important;
+}
